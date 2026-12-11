@@ -1302,10 +1302,10 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
             </div>
 
             {/* Total Calculation & Cashflow Projection Banner */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50/80 via-teal-50/50 to-canvas border border-emerald-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="p-4 rounded-2xl bg-linear-to-r from-emerald-50/80 via-teal-50/50 to-canvas border border-emerald-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded border border-emerald-200">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-sm border border-emerald-200">
                     AKUMULASI ANGGARAN RUTIN BULANAN
                   </span>
                   <span className="text-[11px] font-bold text-ink-muted">6 Pos Resmi</span>
@@ -1348,7 +1348,7 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                             }}
                             className="w-full min-w-0 font-semibold text-sm text-ink bg-transparent border-b border-dashed border-border/80 hover:border-primary-500 focus:border-primary-600 px-0.5 py-1"
                           />
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface border border-border text-ink-muted">
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-surface border border-border text-ink-muted">
                             {item.code}
                           </span>
                         </div>

@@ -328,7 +328,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
           <div className="bg-surface rounded-3xl p-7 sm:p-9 border border-border shadow-card space-y-6">
             {/* Brand Logo & Title */}
             <div className="text-center space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center mx-auto shadow-sm">
+              <div className="w-12 h-12 rounded-2xl bg-primary-600 text-white flex items-center justify-center mx-auto shadow-xs">
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <div>
@@ -430,7 +430,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded border-border text-primary-600 focus:ring-primary-500 w-3.5 h-3.5"
+                    className="rounded-sm border-border text-primary-600 focus:ring-primary-500 w-3.5 h-3.5"
                   />
                   <span>Ingat sesi saya di perangkat ini</span>
                 </label>
@@ -503,7 +503,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
           </div>
           <div className="flex items-center gap-4 text-primary-200 font-mono">
             <span className="hidden md:inline">🕒 {currentTime || 'WIB'}</span>
-            <span className="px-2 py-0.5 rounded bg-primary-900/80 text-emerald-300 font-bold text-[10px] border border-primary-800">
+            <span className="px-2 py-0.5 rounded-sm bg-primary-900/80 text-emerald-300 font-bold text-[10px] border border-primary-800">
               PostgreSQL Online
             </span>
           </div>
@@ -546,7 +546,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                   alt="Komplek Grand Sariwangi"
                   className="w-full h-44 sm:h-48 object-cover group-hover:scale-105 transition-transform duration-500"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4 text-white">
+                <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4 text-white">
                   <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-300 font-bold">
                     Kawasan Perumahan Mandiri Berkelanjutan
                   </span>
@@ -854,7 +854,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                         type="checkbox"
                         checked={rememberMe}
                         onChange={(e) => setRememberMe(e.target.checked)}
-                        className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500"
+                        className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500"
                       />
                       <span className="text-xs text-ink-muted font-medium">Ingat saya di perangkat ini</span>
                     </label>
@@ -1255,7 +1255,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                     <div className="p-3.5 bg-canvas rounded-2xl border border-border space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-ink">Ketua Paguyuban / RW</span>
-                        <span className="px-2 py-0.5 rounded bg-primary-50 text-primary-700 font-bold text-[10px]">Ketua RW</span>
+                        <span className="px-2 py-0.5 rounded-sm bg-primary-50 text-primary-700 font-bold text-[10px]">Ketua RW</span>
                       </div>
                       <p className="text-[11px] text-ink-muted">Penanggung jawab tata kelola & musyawarah komplek.</p>
                       <a
@@ -1272,7 +1272,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                     <div className="p-3.5 bg-canvas rounded-2xl border border-border space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-ink">Bendahara Kas Paguyuban</span>
-                        <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-bold text-[10px]">Bendahara Kas</span>
+                        <span className="px-2 py-0.5 rounded-sm bg-amber-50 text-amber-700 font-bold text-[10px]">Bendahara Kas</span>
                       </div>
                       <p className="text-[11px] text-ink-muted">Pelayanan verifikasi pembayaran iuran & kuitansi.</p>
                       <a
@@ -1289,7 +1289,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                     <div className="p-3.5 bg-canvas rounded-2xl border border-border space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-ink">Bpk. M. Fadli</span>
-                        <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[10px]">Sekretaris RT</span>
+                        <span className="px-2 py-0.5 rounded-sm bg-blue-50 text-blue-700 font-bold text-[10px]">Sekretaris RT</span>
                       </div>
                       <p className="text-[11px] text-ink-muted">Pengurusan surat pengantar & pendaftaran warga baru.</p>
                       <a
@@ -1306,7 +1306,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                     <div className="p-3.5 bg-canvas rounded-2xl border border-border space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-ink">Pos Satpam Gerbang Utama</span>
-                        <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">Siaga 24 Jam</span>
+                        <span className="px-2 py-0.5 rounded-sm bg-rose-50 text-rose-700 font-bold text-[10px]">Siaga 24 Jam</span>
                       </div>
                       <p className="text-[11px] text-ink-muted">Hotline darurat pos gerbang & keamanan lingkungan.</p>
                       <a

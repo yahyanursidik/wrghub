@@ -842,7 +842,7 @@ export const CleaningStaffManager: React.FC<CleaningStaffManagerProps> = ({
       )}
 
       {/* Tactical Sanitation Telemetry Cockpit Banner */}
-      <div className="p-4 sm:p-5 bg-gradient-to-r from-teal-950 via-slate-900 to-emerald-950 text-white rounded-3xl border border-teal-800/60 shadow-xl relative overflow-hidden">
+      <div className="p-4 sm:p-5 bg-linear-to-r from-teal-950 via-slate-900 to-emerald-950 text-white rounded-3xl border border-teal-800/60 shadow-xl relative overflow-hidden">
         <div className="absolute -right-8 -top-8 w-44 h-44 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -1108,7 +1108,7 @@ export const CleaningStaffManager: React.FC<CleaningStaffManagerProps> = ({
                             setSelectedStaffIds(filteredStaff.map(s => s.id));
                           }
                         }}
-                        className="rounded border-border text-teal-600 focus:ring-teal-500"
+                        className="rounded-sm border-border text-teal-600 focus:ring-teal-500"
                       />
                     </th>
                     <th className="py-3.5 px-4">Nama Petugas & ID</th>
@@ -1141,7 +1141,7 @@ export const CleaningStaffManager: React.FC<CleaningStaffManagerProps> = ({
                                   prev.includes(staff.id) ? prev.filter(id => id !== staff.id) : [...prev, staff.id]
                                 );
                               }}
-                              className="rounded border-border text-teal-600 focus:ring-teal-500"
+                              className="rounded-sm border-border text-teal-600 focus:ring-teal-500"
                             />
                           </td>
 
@@ -1428,11 +1428,11 @@ export const CleaningStaffManager: React.FC<CleaningStaffManagerProps> = ({
 
                     <div className="text-right">
                       {t.isCompleted ? (
-                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-black rounded text-[10px] border border-emerald-200">
+                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-black rounded-sm text-[10px] border border-emerald-200">
                           ✓ Selesai {t.completedAt && new Date(t.completedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'short', timeStyle: 'short' })}
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 bg-amber-100 text-amber-900 font-black rounded text-[10px] border border-amber-200">
+                        <span className="px-2 py-0.5 bg-amber-100 text-amber-900 font-black rounded-sm text-[10px] border border-amber-200">
                           ⏳ Belum Selesai (Klik untuk Ceklis)
                         </span>
                       )}
@@ -1506,10 +1506,10 @@ export const CleaningStaffManager: React.FC<CleaningStaffManagerProps> = ({
                 filteredEquipment.map((eq) => (
                   <div key={eq.id} className="p-4 bg-canvas rounded-2xl border border-border space-y-2.5 shadow-xs hover:border-amber-300 transition-colors">
                     <div className="flex items-center justify-between">
-                      <span className="px-2 py-0.5 bg-slate-200 text-slate-800 font-bold rounded text-[10px]">
+                      <span className="px-2 py-0.5 bg-slate-200 text-slate-800 font-bold rounded-sm text-[10px]">
                         {eq.category.replace(/_/g, ' ')}
                       </span>
-                      <span className={`px-2 py-0.5 rounded font-black text-[10px] ${
+                      <span className={`px-2 py-0.5 rounded-sm font-black text-[10px] ${
                         eq.condition === 'BAIK' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-900 border border-amber-200'
                       }`}>
                         {eq.condition}
@@ -1579,7 +1579,7 @@ export const CleaningStaffManager: React.FC<CleaningStaffManagerProps> = ({
                 tickets.map((t) => (
                   <div key={t.id} className="p-4 bg-canvas rounded-2xl border border-border space-y-2.5 hover:border-teal-300 transition-colors">
                     <div className="flex items-center justify-between">
-                      <span className="px-2 py-0.5 bg-teal-100 text-teal-900 font-bold rounded text-[10px]">
+                      <span className="px-2 py-0.5 bg-teal-100 text-teal-900 font-bold rounded-sm text-[10px]">
                         {t.category.replace(/_/g, ' ')}
                       </span>
                       <span className={`px-2.5 py-0.5 rounded-full font-black text-[10px] ${

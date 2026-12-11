@@ -60,7 +60,7 @@ export function ComplaintsManager({ initialComplaints, initialStatus = 'ALL' }: 
       : !visible.length ? <p className="py-3 text-sm text-ink-muted">Tidak ada aduan pada filter ini.</p>
       : <ul className="divide-y divide-border">{visible.map(item => <li key={item.id}>
         <button type="button" onClick={() => select(item)} className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-2 rounded-lg p-2 text-left hover:bg-canvas">
-          <span className="min-w-0"><strong className="block break-words text-sm">{item.title}</strong><small className="text-ink-muted">{item.propertyCode || 'Area umum'} · {item.category}</small></span>
+          <span className="min-w-0"><strong className="block wrap-break-word text-sm">{item.title}</strong><small className="text-ink-muted">{item.propertyCode || 'Area umum'} · {item.category}</small></span>
           <span className={`rounded-md px-2 py-1 text-xs font-semibold ${complaintIsOpen(item.status) ? 'bg-amber-50 text-amber-900' : 'bg-primary-50 text-primary-800'}`}>{complaintStatusLabel(item.status)}</span>
           <ChevronRight size={16} aria-hidden="true" />
         </button>
@@ -73,7 +73,7 @@ export function ComplaintsManager({ initialComplaints, initialStatus = 'ALL' }: 
         if (status) void save(event, status); else event.preventDefault();
       }} className="grid gap-4">
         <div className="flex items-start justify-between gap-2">
-          <div><p className="workspace-kicker">{complaintStatusLabel(selected.status)}</p><h2 className="break-words text-lg font-bold">{selected.title}</h2></div>
+          <div><p className="workspace-kicker">{complaintStatusLabel(selected.status)}</p><h2 className="wrap-break-word text-lg font-bold">{selected.title}</h2></div>
           <button className="icon-button" type="button" disabled={saving} onClick={() => setSelectedId(undefined)} aria-label="Tutup detail"><X size={19} /></button>
         </div>
         <p className="text-sm">{selected.description}</p>

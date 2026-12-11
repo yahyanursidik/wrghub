@@ -1,6 +1,13 @@
 allowBuilds:
   '@prisma/engines': true
-  better-sqlite3: false
   esbuild: true
   prisma: true
   sharp: true
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.28.2
+  '@mapbox/node-pre-gyp>tar': ^8.1.6
+  '@prisma/config>effect': ^3.22.1
+  '@vercel/routing-utils>path-to-regexp': 6.3.0
+  'css-select>css-what': ^8.1.0
+  'svgo>css-what': ^8.1.0
+sideEffectsCache: false

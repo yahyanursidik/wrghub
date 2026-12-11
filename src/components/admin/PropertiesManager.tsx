@@ -1365,7 +1365,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
         <div id="tab-panel-units" role="tabpanel" aria-labelledby="tab-btn-units" className="space-y-4 animate-in fade-in duration-150">
           {/* Bulk Action Bar (Properties) */}
           {selectedPropertyIds.length > 0 && (
-            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-sm">
+            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xs shadow-xs">
                   {selectedPropertyIds.length}
@@ -1501,7 +1501,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                             paginatedProperties.every((p) => selectedPropertyIds.includes(p.id))
                           }
                           onChange={handleToggleSelectAll}
-                          className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                          className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                         />
                       </th>
                       <th className="py-3.5 px-4">Kode / Kavling</th>
@@ -1540,7 +1540,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => handleToggleSelectOne(prop.id)}
-                              className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                              className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                             />
                           </td>
                           <td className="py-3.5 px-4 font-bold text-sm text-primary-700 flex items-center gap-2">
@@ -1579,7 +1579,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                                 return (
                                   <div className="flex flex-col gap-0.5">
                                     <span className="font-extrabold text-ink text-xs">{occName || 'Penyewa'}</span>
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 w-fit px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 w-fit px-1.5 py-0.5 rounded-sm bg-sky-50 border border-sky-200">
                                       <KeyRound className="w-2.5 h-2.5 text-sky-600 shrink-0" />
                                       <span>Penyewa / Pengontrak</span>
                                     </span>
@@ -1589,7 +1589,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                               return (
                                 <div className="flex flex-col gap-0.5">
                                   <span className="font-extrabold text-ink text-xs">{occName || prop.ownerName || '-'}</span>
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 w-fit px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200">
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 w-fit px-1.5 py-0.5 rounded-sm bg-emerald-50 border border-emerald-200">
                                     <CheckCircle className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
                                     <span>Dihuni Pemilik Sendiri</span>
                                   </span>
@@ -1763,7 +1763,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
         <div id="tab-panel-residents" role="tabpanel" aria-labelledby="tab-btn-residents" className="space-y-4 animate-in fade-in duration-150">
           {/* Bulk Action Bar (Residents) */}
           {selectedResidentIds.length > 0 && (
-            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-sm">
+            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xs shadow-xs">
                   {selectedResidentIds.length}
@@ -1867,7 +1867,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                           paginatedResidents.every((r) => selectedResidentIds.includes(r.id))
                         }
                         disabled={!canEdit} onChange={handleToggleSelectAllResidents}
-                        className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                        className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                       />
                     </th>
                     <th className="py-3.5 px-4">No Unit</th>
@@ -1905,7 +1905,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                               type="checkbox"
                               checked={isSelected}
                               disabled={!canEdit} onChange={() => handleToggleSelectOneResident(r.id)}
-                              className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                              className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                             />
                           </td>
                           <td className="py-3.5 px-4 font-mono font-bold text-primary-700">Unit {r.houseCode}</td>
@@ -1913,7 +1913,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                             <div className="flex items-center gap-1.5">
                               <span>{r.fullName}</span>
                               {r.isEmergency && (
-                                <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 font-bold text-[9px]">
+                                <span className="px-1.5 py-0.2 rounded-sm bg-rose-100 text-rose-800 font-bold text-[9px]">
                                   Darurat
                                 </span>
                               )}
@@ -2005,7 +2005,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
         <div id="tab-panel-vehicles" role="tabpanel" aria-labelledby="tab-btn-vehicles" className="space-y-4 animate-in fade-in duration-150">
           {/* Bulk Action Bar (Vehicles) */}
           {selectedVehicleIds.length > 0 && (
-            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-sm">
+            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xs shadow-xs">
                   {selectedVehicleIds.length}
@@ -2118,7 +2118,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                           paginatedVehicles.every((v) => selectedVehicleIds.includes(v.id))
                         }
                         disabled={!canEdit} onChange={handleToggleSelectAllVehicles}
-                        className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                        className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                       />
                     </th>
                     <th className="py-3.5 px-4">Plat Nomor</th>
@@ -2157,7 +2157,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                               type="checkbox"
                               checked={isSelected}
                               disabled={!canEdit} onChange={() => handleToggleSelectOneVehicle(v.id)}
-                              className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                              className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                             />
                           </td>
                           <td className="py-3.5 px-4">
@@ -2244,7 +2244,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
         <div id="tab-panel-permits" role="tabpanel" aria-labelledby="tab-btn-permits" className="space-y-4 animate-in fade-in duration-150">
           {/* Bulk Action Bar (Permits) */}
           {selectedPermitIds.length > 0 && (
-            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-sm">
+            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xs shadow-xs">
                   {selectedPermitIds.length}
@@ -2360,7 +2360,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                           paginatedPermits.every((p) => selectedPermitIds.includes(p.id))
                         }
                         disabled={!canEdit} onChange={handleToggleSelectAllPermits}
-                        className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                        className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                       />
                     </th>
                     <th className="py-3.5 px-4">ID Permit</th>
@@ -2398,7 +2398,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                               type="checkbox"
                               checked={isSelected}
                               disabled={!canEdit} onChange={() => handleToggleSelectOnePermit(p.id)}
-                              className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                              className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                             />
                           </td>
                           <td className="py-3.5 px-4">
@@ -2412,7 +2412,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                             <div className="space-y-1">
                               <span className="font-bold text-ink block">{p.contractorName}</span>
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-canvas border border-border text-ink-muted">
+                                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-sm bg-canvas border border-border text-ink-muted">
                                   {p.workersCount} Tukang
                                 </span>
                                 {p.contractorPhone && (
@@ -2521,7 +2521,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
 
           {/* Bulk Action Bar (Utilities) */}
           {selectedUtilityIds.length > 0 && (
-            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-sm">
+            <div className="p-3.5 bg-red-50/90 border border-red-200 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-xs shadow-xs">
                   {selectedUtilityIds.length}
@@ -2638,7 +2638,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                           paginatedUtilities.every((u) => selectedUtilityIds.includes(u.id))
                         }
                         disabled={!canEdit} onChange={handleToggleSelectAllUtilities}
-                        className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                        className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                       />
                     </th>
                     <th className="py-3.5 px-4">No Unit</th>
@@ -2676,7 +2676,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                               type="checkbox"
                               checked={isSelected}
                               disabled={!canEdit} onChange={() => handleToggleSelectOneUtility(u.id)}
-                              className="w-4 h-4 rounded border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
+                              className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500 cursor-pointer"
                             />
                           </td>
                           <td className="py-3.5 px-4 font-mono font-bold text-primary-700">Unit {u.houseCode}</td>
@@ -2814,13 +2814,13 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
               </div>
               <div>
                 <span className="text-[10px] text-ink-muted font-bold block">Status Domisili KTP:</span>
-                <span className="px-2 py-0.5 rounded bg-surface border border-border text-[10px] font-bold text-ink inline-block mt-0.5">
+                <span className="px-2 py-0.5 rounded-sm bg-surface border border-border text-[10px] font-bold text-ink inline-block mt-0.5">
                   {activeResidentView.domicileStatus?.replace(/_/g, ' ') || 'KTP SETEMPAT'}
                 </span>
               </div>
               <div>
                 <span className="text-[10px] text-ink-muted font-bold block">Status Kontak Darurat:</span>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold inline-block mt-0.5 ${
+                <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold inline-block mt-0.5 ${
                   activeResidentView.isEmergency ? 'bg-rose-100 text-rose-800' : 'bg-canvas text-ink-muted'
                 }`}>
                   {activeResidentView.isEmergency ? '✓ Kontak Darurat Aktif' : 'Bukan Kontak Darurat'}
@@ -3099,7 +3099,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                   id="resEmergency"
                   checked={resIsEmergency}
                   onChange={(e) => setResIsEmergency(e.target.checked)}
-                  className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
+                  className="w-4 h-4 rounded-sm text-primary-600 focus:ring-primary-500 cursor-pointer"
                 />
                 <label htmlFor="resEmergency" className="font-bold text-ink cursor-pointer select-none text-xs">
                   Jadikan Kontak Darurat Prioritas Unit Ini (Satpam & Pengurus)
@@ -3575,7 +3575,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                             <p className="font-extrabold text-ink">{r.fullName}</p>
                             {getRelationBadge(r.relation)}
                             {r.isEmergency && (
-                              <span className="px-2 py-0.2 rounded bg-rose-100 text-rose-800 font-bold text-[9px]">
+                              <span className="px-2 py-0.2 rounded-sm bg-rose-100 text-rose-800 font-bold text-[9px]">
                                 Kontak Darurat
                               </span>
                             )}
@@ -3610,10 +3610,10 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-black text-sm text-ink">{v.plateNumber}</span>
-                            <span className="px-2 py-0.5 rounded bg-surface border border-border text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-sm bg-surface border border-border text-[10px] font-bold">
                               {v.type}
                             </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold ${
                               v.rfidStatus === 'AKTIF' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                             }`}>
                               {v.rfidStatus}
@@ -4572,7 +4572,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                       type="checkbox"
                       checked={uHasBiopori}
                       onChange={(e) => setUHasBiopori(e.target.checked)}
-                      className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500"
+                      className="w-4 h-4 rounded-sm text-primary-600 focus:ring-primary-500"
                     />
                     <span>Lubang Biopori</span>
                   </label>
@@ -4581,7 +4581,7 @@ const PropertiesManagerInner: React.FC<PropertiesManagerProps> = ({
                       type="checkbox"
                       checked={uHasSolarPanel}
                       onChange={(e) => setUHasSolarPanel(e.target.checked)}
-                      className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500"
+                      className="w-4 h-4 rounded-sm text-primary-600 focus:ring-primary-500"
                     />
                     <span>Solar Panel</span>
                   </label>

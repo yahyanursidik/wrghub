@@ -178,7 +178,7 @@ export const ReceiptValidator: React.FC<ReceiptValidatorProps> = ({
             <span className="hidden sm:inline text-primary-200">Cocokkan dengan pembayaran terverifikasi</span>
           </div>
           <div className="flex items-center gap-3 text-primary-200 font-mono text-[10px]">
-            <span className="px-2 py-0.5 rounded bg-primary-900 text-emerald-300 font-bold border border-primary-800">
+            <span className="px-2 py-0.5 rounded-sm bg-primary-900 text-emerald-300 font-bold border border-primary-800">
               Sertifikat Digital Aktif
             </span>
           </div>
@@ -289,7 +289,7 @@ export const ReceiptValidator: React.FC<ReceiptValidatorProps> = ({
             {scannerActive && (
               <div className="p-6 bg-primary-950 text-white rounded-2xl border border-primary-800 text-center relative overflow-hidden animate-in fade-in">
                 <div className="w-36 h-36 border-2 border-dashed border-emerald-400 rounded-2xl mx-auto flex flex-col items-center justify-center relative shadow-inner">
-                  <div className="w-full h-0.5 bg-emerald-400 absolute top-1/2 -translate-y-1/2 animate-pulse shadow-sm shadow-emerald-400" />
+                  <div className="w-full h-0.5 bg-emerald-400 absolute top-1/2 -translate-y-1/2 animate-pulse shadow-xs shadow-emerald-400" />
                   <QrCode className="w-16 h-16 text-emerald-400/80" />
                 </div>
                 <p className="text-xs font-mono text-emerald-300 mt-3">
@@ -350,7 +350,7 @@ export const ReceiptValidator: React.FC<ReceiptValidatorProps> = ({
                     <Receipt className="w-7 h-7" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-primary-800 bg-primary-50 px-2 py-0.5 rounded border border-primary-200">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-primary-800 bg-primary-50 px-2 py-0.5 rounded-sm border border-primary-200">
                       Tanda Terima Resmi Paguyuban Warga
                     </span>
                     <h2 className="text-xl sm:text-2xl font-black text-ink mt-1">

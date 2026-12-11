@@ -1,11 +1,12 @@
 import postgres from 'postgres';
 import 'dotenv/config';
+import { postgresSsl, requirePostgresUrl } from '../src/db/postgres-connection.ts';
 
-const connectionString = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_O4jVKCzUWex8@ep-damp-queen-azh98l8v-pooler.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require';
+const connectionString = requirePostgresUrl();
 
 async function seedNeon() {
   console.log('Connecting and seeding Neon PostgreSQL database...');
-  const sql = postgres(connectionString, { ssl: 'require', max: 5 });
+  const sql = postgres(connectionString, { ssl: postgresSsl(connectionString), max: 5 });
 
   // Clean existing tables
   await sql`DELETE FROM audit_logs;`;

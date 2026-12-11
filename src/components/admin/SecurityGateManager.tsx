@@ -1757,7 +1757,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                         type="checkbox"
                         checked={paginatedGuards.length > 0 && paginatedGuards.every(g => selectedGuardIds.includes(g.id))}
                         onChange={handleToggleSelectAllGuards}
-                        className="rounded border-border text-primary-600"
+                        className="rounded-sm border-border text-primary-600"
                       />
                     </th>
                     <th className="py-3 px-4">Nama Personel & NIP</th>
@@ -1785,7 +1785,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => handleToggleSelectOneGuard(g.id)}
-                              className="rounded border-border text-primary-600"
+                              className="rounded-sm border-border text-primary-600"
                             />
                           </td>
                           <td className="py-3.5 px-4">
@@ -1979,7 +1979,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
 
           {/* 2-Satpam Intelligent Operational Preset Bar */}
           {guards.length >= 2 && (
-            <div className="p-4 bg-gradient-to-r from-amber-500/10 via-primary-500/10 to-teal-500/10 rounded-2xl border-2 border-primary-400/40 dark:border-primary-600/40 shadow-xs space-y-2.5">
+            <div className="p-4 bg-linear-to-r from-amber-500/10 via-primary-500/10 to-teal-500/10 rounded-2xl border-2 border-primary-400/40 dark:border-primary-600/40 shadow-xs space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-lg bg-primary-600 text-white font-black text-[11px] tracking-wide flex items-center gap-1.5 shadow-2xs">
@@ -2065,7 +2065,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
 
           {/* ================= HERO TACTICAL CARD: POLA 1 (24 JAM BERGANTIAN / ESTAFET) ================= */}
           {rosterMode === 'SOLO_24H' && (
-            <div className="p-5 md:p-6 bg-gradient-to-br from-amber-500/5 via-surface to-surface rounded-3xl border-2 border-amber-500/30 shadow-card space-y-5">
+            <div className="p-5 md:p-6 bg-linear-to-br from-amber-500/5 via-surface to-surface rounded-3xl border-2 border-amber-500/30 shadow-card space-y-5">
               {/* Card Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 pb-4">
                 <div>
@@ -2408,7 +2408,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
 
           {/* ================= HERO TACTICAL CARD: POLA 2 (2 SHIFT HARIAN: PAGI & MALAM) ================= */}
           {rosterMode === 'MULTI_SHIFT' && (
-            <div className="p-5 md:p-6 bg-gradient-to-br from-primary-500/5 via-surface to-surface rounded-3xl border-2 border-primary-500/30 shadow-card space-y-5">
+            <div className="p-5 md:p-6 bg-linear-to-br from-primary-500/5 via-surface to-surface rounded-3xl border-2 border-primary-500/30 shadow-card space-y-5">
               {/* Card Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/80 pb-4">
                 <div>
@@ -2666,7 +2666,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                             </span>
                           </div>
                           {g.specialDuty && (
-                            <span className="text-xs font-medium px-2 py-1 bg-surface text-ink border border-border rounded-md min-w-0 max-w-full break-words text-right">
+                            <span className="text-xs font-medium px-2 py-1 bg-surface text-ink border border-border rounded-md min-w-0 max-w-full wrap-break-word text-right">
                               {g.specialDuty}
                             </span>
                           )}
@@ -2909,7 +2909,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                     value={qrInput}
                     onChange={(e) => setQrInput(e.target.value)}
                     required
-                    className="flex-1 p-2.5 bg-canvas border border-border rounded-xl font-mono text-ink text-xs focus:ring-1 focus:ring-primary-500 outline-none"
+                    className="flex-1 p-2.5 bg-canvas border border-border rounded-xl font-mono text-ink text-xs focus:ring-1 focus:ring-primary-500 outline-hidden"
                   />
                   <button
                     type="submit"
@@ -2949,7 +2949,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                     value={searchingPlate}
                     onChange={(e) => setSearchingPlate(e.target.value)}
                     required
-                    className="flex-1 p-2.5 bg-canvas border border-border rounded-xl font-mono uppercase text-ink text-xs font-bold focus:ring-1 focus:ring-sky-500 outline-none"
+                    className="flex-1 p-2.5 bg-canvas border border-border rounded-xl font-mono uppercase text-ink text-xs font-bold focus:ring-1 focus:ring-sky-500 outline-hidden"
                   />
                   <button
                     type="submit"
@@ -3088,7 +3088,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                   value={visName}
                   onChange={(e) => setVisName(e.target.value)}
                   required
-                  className="w-full p-2 bg-surface border border-border rounded-xl text-ink focus:ring-1 focus:ring-primary-500 outline-none"
+                  className="w-full p-2 bg-surface border border-border rounded-xl text-ink focus:ring-1 focus:ring-primary-500 outline-hidden"
                 />
               </div>
               <div>
@@ -3099,7 +3099,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                   value={visPlate}
                   onChange={(e) => setVisPlate(e.target.value)}
                   required
-                  className="w-full p-2 bg-surface border border-border rounded-xl font-mono uppercase text-ink focus:ring-1 focus:ring-primary-500 outline-none"
+                  className="w-full p-2 bg-surface border border-border rounded-xl font-mono uppercase text-ink focus:ring-1 focus:ring-primary-500 outline-hidden"
                 />
               </div>
               <div>
@@ -3111,7 +3111,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                   value={visHouse}
                   onChange={(e) => setVisHouse(e.target.value)}
                   required
-                  className="w-full p-2 bg-surface border border-border rounded-xl text-ink font-semibold focus:ring-1 focus:ring-primary-500 outline-none"
+                  className="w-full p-2 bg-surface border border-border rounded-xl text-ink font-semibold focus:ring-1 focus:ring-primary-500 outline-hidden"
                 />
                 <datalist id="registered-properties-list">
                   {initialProperties.map((p: any) => (
@@ -3126,7 +3126,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                 <select
                   value={visPurpose}
                   onChange={(e) => setVisPurpose(e.target.value)}
-                  className="w-full p-2 bg-surface border border-border rounded-xl font-bold text-ink focus:ring-1 focus:ring-primary-500 outline-none"
+                  className="w-full p-2 bg-surface border border-border rounded-xl font-bold text-ink focus:ring-1 focus:ring-primary-500 outline-hidden"
                 >
                   <option value="Kunjungan Keluarga">Keluarga / Tamu Warga</option>
                   <option value="Pengantaran Paket Logistik">Kurir Paket (J&T, Shopee, dll)</option>
@@ -3825,7 +3825,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                                 setRSelectedGuardIds([...rSelectedGuardIds, g.id]);
                               }
                             }}
-                            className="rounded border-border text-primary-600"
+                            className="rounded-sm border-border text-primary-600"
                           />
                           <div>
                             <span className="font-bold text-ink block">{g.fullName}</span>
@@ -4110,7 +4110,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
             </div>
 
             {/* Digital Badge Mockup */}
-            <div className="p-5 bg-gradient-to-br from-slate-900 via-primary-950 to-slate-900 text-white rounded-3xl border border-primary-800/40 shadow-xl space-y-4 relative overflow-hidden">
+            <div className="p-5 bg-linear-to-br from-slate-900 via-primary-950 to-slate-900 text-white rounded-3xl border border-primary-800/40 shadow-xl space-y-4 relative overflow-hidden">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-9 h-9 rounded-2xl bg-primary-600 text-white flex items-center justify-center font-black">

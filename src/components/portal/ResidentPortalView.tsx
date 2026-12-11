@@ -673,7 +673,7 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                 </div>
                 {initialAnnouncements.length ? <ul className="divide-y divide-border">{initialAnnouncements.slice(0, 2).map(announcement => <li key={announcement.id}>
                   <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-lg py-2 text-left text-sm font-semibold hover:bg-canvas"
-                    onClick={() => navigateTo('info', { info: 'announcements' })}><Megaphone size={16} className="shrink-0 text-primary-700" aria-hidden="true" /><span className="break-words">{announcement.title}</span></button>
+                    onClick={() => navigateTo('info', { info: 'announcements' })}><Megaphone size={16} className="shrink-0 text-primary-700" aria-hidden="true" /><span className="wrap-break-word">{announcement.title}</span></button>
                 </li>)}</ul> : <p className="text-sm text-ink-muted">{announcementUnavailable ? 'Pengumuman belum bisa dimuat.' : 'Belum ada pengumuman untuk akun ini.'}</p>}
               </section>
               <nav aria-label="Informasi lingkungan" className="workspace-shortcuts">
@@ -861,7 +861,7 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                     <span className="text-[10px] text-primary-800 font-bold uppercase tracking-wider">
                       Rekening Resmi Kas Paguyuban
                     </span>
-                    {qrisNmid && <span className="px-2 py-0.5 bg-primary-100 text-primary-900 rounded text-[10px] font-mono font-bold">NMID {qrisNmid}</span>}
+                    {qrisNmid && <span className="px-2 py-0.5 bg-primary-100 text-primary-900 rounded-sm text-[10px] font-mono font-bold">NMID {qrisNmid}</span>}
                   </div>
 
                   <div className="flex items-center justify-between">
@@ -932,7 +932,7 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                       </div>
                       <div className="text-right flex items-center gap-2">
                         <span className="text-xs font-bold text-ink tabular-nums">{formatRupiah(row.amount)}</span>
-                        <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 text-[10px] font-bold rounded border border-emerald-200">
+                        <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 text-[10px] font-bold rounded-sm border border-emerald-200">
                           Lunas
                         </span>
                       </div>
@@ -1122,7 +1122,7 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                               <p className="text-[10px] text-ink-muted">
                                 {fac.location}
                               </p>
-                              <span className="inline-block mt-0.5 px-2 py-0.5 bg-emerald-50 text-emerald-800 text-[9px] font-bold rounded border border-emerald-200">
+                              <span className="inline-block mt-0.5 px-2 py-0.5 bg-emerald-50 text-emerald-800 text-[9px] font-bold rounded-sm border border-emerald-200">
                                 {fac.condition === 'GOOD' ? 'Kondisi baik' : 'Perlu perhatian'}
                               </span>
                             </div>
@@ -1236,12 +1236,12 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                               </p>
                               <p className="text-[11px] text-ink-muted mt-1">{comp.description}</p>
                               <div className="flex items-center gap-2 mt-1.5">
-                                <span className={`rounded px-2 py-0.5 text-xs font-semibold ${complaintIsOpen(comp.status) ? 'bg-amber-50 text-amber-900' : 'bg-primary-50 text-primary-800'}`}>
+                                <span className={`rounded-sm px-2 py-0.5 text-xs font-semibold ${complaintIsOpen(comp.status) ? 'bg-amber-50 text-amber-900' : 'bg-primary-50 text-primary-800'}`}>
                                   {complaintStatusLabel(comp.status)}
                                 </span>
                                 <span className="text-[10px] text-ink-muted">{comp.createdAt}</span>
                               </div>
-                              {comp.resolutionNotes && <p className="mt-2 break-words rounded-lg bg-primary-50 p-2 text-sm"><strong>Catatan pengurus:</strong> {comp.resolutionNotes}</p>}
+                              {comp.resolutionNotes && <p className="mt-2 wrap-break-word rounded-lg bg-primary-50 p-2 text-sm"><strong>Catatan pengurus:</strong> {comp.resolutionNotes}</p>}
                             </div>
                           </div>
                         </div>
@@ -1446,7 +1446,7 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                           </p>
                         </div>
                       </div>
-                      <span className="px-2 py-0.5 bg-primary-50 text-primary-700 text-[10px] font-bold rounded border border-primary-200">
+                      <span className="px-2 py-0.5 bg-primary-50 text-primary-700 text-[10px] font-bold rounded-sm border border-primary-200">
                         Penanggung Jawab
                       </span>
                     </div>
@@ -1488,7 +1488,7 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                             <div className="flex items-center gap-1.5">
                               <p className="text-xs font-bold text-ink">{occ.fullName}</p>
                               {occ.isEmergencyContact && (
-                                <span className="px-1.5 py-0.2 rounded bg-rose-50 text-rose-700 text-[9px] font-bold border border-rose-200">
+                                <span className="px-1.5 py-0.2 rounded-sm bg-rose-50 text-rose-700 text-[9px] font-bold border border-rose-200">
                                   Kontak Darurat
                                 </span>
                               )}
@@ -1594,10 +1594,10 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                     {permits.map((p) => (
                       <div key={p.id} className="p-4 rounded-2xl bg-surface border border-border shadow-2xs space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-xs font-bold text-primary-800 bg-primary-50 px-2 py-0.5 rounded border border-primary-200">
+                          <span className="font-mono text-xs font-bold text-primary-800 bg-primary-50 px-2 py-0.5 rounded-sm border border-primary-200">
                             {p.id}
                           </span>
-                          <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-800 text-[10px] font-bold rounded border border-emerald-200">
+                          <span className="px-2.5 py-0.5 bg-emerald-50 text-emerald-800 text-[10px] font-bold rounded-sm border border-emerald-200">
                             {p.status || 'DISETUJUI'}
                           </span>
                         </div>
@@ -1668,10 +1668,10 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                   <h3 className="font-bold text-base text-ink">{currentUser?.fullName || currentUser?.name || 'Warga Komplek'}</h3>
                   <p className="text-xs text-ink-muted">{currentUser?.email || 'warga@wargahub.id'}</p>
                   <div className="flex items-center gap-1.5 mt-1.5">
-                    <span className="px-2 py-0.5 bg-primary-50 text-primary-800 text-[10px] font-bold rounded border border-primary-200">
+                    <span className="px-2 py-0.5 bg-primary-50 text-primary-800 text-[10px] font-bold rounded-sm border border-primary-200">
                       Rumah {currentUser?.propertyCode || 'A-17'}
                     </span>
-                    <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 text-[10px] font-bold rounded border border-emerald-200">
+                    <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 text-[10px] font-bold rounded-sm border border-emerald-200">
                       Kepala Keluarga
                     </span>
                   </div>
@@ -2304,7 +2304,7 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                   id="occEmergency"
                   checked={newOccEmergency}
                   onChange={(e) => setNewOccEmergency(e.target.checked)}
-                  className="rounded border-border text-primary-600 focus:ring-primary-500"
+                  className="rounded-sm border-border text-primary-600 focus:ring-primary-500"
                 />
                 <label htmlFor="occEmergency" className="text-xs text-ink font-semibold cursor-pointer">
                   Jadikan Kontak Darurat Sekunder Rumah

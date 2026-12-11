@@ -1,8 +1,9 @@
 import postgres from 'postgres';
 import 'dotenv/config';
+import { postgresSsl, requirePostgresUrl } from '../src/db/postgres-connection.ts';
 
-const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_O4jVKCzUWex8@ep-damp-queen-azh98l8v-pooler.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
-const sql = postgres(DATABASE_URL);
+const DATABASE_URL = requirePostgresUrl();
+const sql = postgres(DATABASE_URL, { ssl: postgresSsl(DATABASE_URL) });
 
 async function main() {
   try {

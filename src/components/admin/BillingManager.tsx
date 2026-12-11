@@ -274,8 +274,8 @@ export function BillingManager({
                 {editable && <details className="group relative">
                   <summary className={financeButton+' cursor-pointer list-none'}>Lainnya</summary>
                   <div className="mt-1 flex flex-col items-start rounded-lg border border-border bg-surface p-1 text-sm shadow-card">
-                    <button type="button" onClick={()=>openAction({kind:'edit',invoice})} className="min-h-11 whitespace-nowrap rounded px-2 text-primary-800 hover:bg-canvas">Ubah tagihan</button>
-                    <button type="button" onClick={()=>openAction({kind:'cancel',invoice})} className="min-h-11 whitespace-nowrap rounded px-2 text-rose-800 hover:bg-rose-50">Batalkan</button>
+                    <button type="button" onClick={()=>openAction({kind:'edit',invoice})} className="min-h-11 whitespace-nowrap rounded-sm px-2 text-primary-800 hover:bg-canvas">Ubah tagihan</button>
+                    <button type="button" onClick={()=>openAction({kind:'cancel',invoice})} className="min-h-11 whitespace-nowrap rounded-sm px-2 text-rose-800 hover:bg-rose-50">Batalkan</button>
                   </div>
                 </details>}
                 {canManage && left>0 && !pending && <button type="button" className="icon-button" aria-label={'Pengingat WhatsApp rumah '+invoice.propertyCode} onClick={()=>remind(invoice)}>

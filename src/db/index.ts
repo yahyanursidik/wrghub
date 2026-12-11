@@ -3,9 +3,10 @@ import { drizzle } from 'drizzle-orm/libsql';
 import * as schema from './schema';
 import path from 'node:path';
 import fs from 'node:fs';
+import { tmpdir } from 'node:os';
 
-// Test suites can use an isolated directory without touching the application's data.
-const dbDir = path.resolve(process.env.WARGAHUB_DATA_DIR || path.join(process.cwd(), 'data'));
+const defaultDataDir = process.env.VERCEL ? path.join(tmpdir(), 'wargahub-data') : path.join(process.cwd(), 'data');
+const dbDir = path.resolve(process.env.WARGAHUB_DATA_DIR || defaultDataDir);
 if (!fs.existsSync(dbDir)) {
   fs.mkdirSync(dbDir, { recursive: true });
 }

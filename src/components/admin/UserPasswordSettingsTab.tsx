@@ -115,7 +115,7 @@ export function UserPasswordSettingsTab({actor,initialHouse='',houses}:Props) {
     <ModalDialog open={Boolean(target)} onClose={close} label={pinMode?"Setel PIN pos":"Kode pemulihan"} className="w-[min(32rem,calc(100vw-2rem))]">
       <div className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-3"><h2 className="text-lg font-bold">{pinMode?"Setel PIN pos":"Kode pemulihan"}</h2><button type="button" aria-label="Tutup" onClick={close} disabled={busy} className="min-h-11 min-w-11"><X className="mx-auto h-5 w-5" /></button></div>
-        {target && <p className="break-words text-sm text-ink-muted">{target.fullName} · {target.username}</p>}
+        {target && <p className="wrap-break-word text-sm text-ink-muted">{target.fullName} · {target.username}</p>}
         {pinMode ? <form onSubmit={changePin} className="space-y-3">
           <label className="block text-sm font-semibold">PIN baru<input name="pin" type="password" inputMode="numeric" pattern="[0-9]{6}" required maxLength={6} autoComplete="new-password" className={field} /></label>
           <button type="submit" className="btn-primary min-h-11" disabled={busy}>{busy?'Menyimpan…':'Simpan PIN'}</button>

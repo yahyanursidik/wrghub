@@ -56,7 +56,7 @@ function TrendChart({trends,filters}:{trends:CashTrend[];filters:AnalyticsFilter
       <ul className="divide-y divide-border">{[...trends].reverse().map(row=><li key={row.month} data-report-month={row.month}
         className="grid min-w-0 gap-1 py-2.5 md:grid-cols-[10rem_minmax(0,1fr)_auto] md:items-center md:gap-4">
         <div className="flex flex-wrap items-center gap-x-2"><a href={analyticsHref(filters,'financial_trends',row.month)} className={link} aria-current={row.month===filters.month?'date':undefined}>{financeMonth(row.month)}</a>
-          {row.month===filters.month && <span className="rounded bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-900">Dipilih</span>}</div>
+          {row.month===filters.month && <span className="rounded-sm bg-primary-50 px-1.5 py-0.5 text-xs font-semibold text-primary-900">Dipilih</span>}</div>
         {row.count ? <div className="grid min-w-0 gap-1">
           <div className="flex min-w-0 items-center justify-between gap-2 text-xs"><span className="text-ink-muted">Masuk</span><strong className="tabular-nums text-primary-900">{cashRupiah(row.income)}</strong></div>
           <div className="h-1.5 overflow-hidden rounded-full bg-canvas" aria-hidden="true"><div className="h-full rounded-full bg-primary-700" style={{width:Math.abs(row.income)/max*100+'%'}} /></div>

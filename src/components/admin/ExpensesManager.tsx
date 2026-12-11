@@ -277,7 +277,7 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
           {form.type==='expense' && <Field label="Penerima / vendor (opsional)"><input className={financeField} name="vendor" maxLength={160} defaultValue={record?.details.vendor} /></Field>}
           <Field label="Catatan internal (opsional)"><textarea className={financeField} name="description" maxLength={1500} defaultValue={record?.details.memo || record?.description || ''} /></Field>
           <Field label={record?.hasProof?'Ganti bukti (opsional)':'Bukti belanja (opsional)'}>
-            <input className={financeField+' file:mr-2 file:rounded file:border-0 file:bg-primary-50 file:px-2 file:py-1 file:font-semibold file:text-primary-800'} type="file" name="receiptFile" accept={Object.keys(proofMimes).join(',')} />
+            <input className={financeField+' file:mr-2 file:rounded-sm file:border-0 file:bg-primary-50 file:px-2 file:py-1 file:font-semibold file:text-primary-800'} type="file" name="receiptFile" accept={Object.keys(proofMimes).join(',')} />
             <span className="mt-1 block text-xs font-normal text-ink-muted">JPG, PNG, WebP, atau PDF · maks. 1,5 MB</span>
           </Field>
           {record?.hasProof && <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input name="removeProof" type="checkbox" />Hapus bukti lama</label>}

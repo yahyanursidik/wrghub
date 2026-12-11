@@ -1,16 +1,46 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@source "../";
+
+@theme {
+  --color-canvas: #F7F8F4;
+  --color-surface: #FFFFFF;
+  --color-ink: #18201D;
+  --color-ink-light: #2D3833;
+  --color-ink-muted: #59675F;
+  --color-border: #E3E7E2;
+  --color-border-light: #EEF2EC;
+  --color-border-dark: #CAD3C9;
+  --color-primary: #245C4A;
+  --color-primary-50: #F0F7F4;
+  --color-primary-100: #DCEEE6;
+  --color-primary-200: #B8DDD0;
+  --color-primary-300: #86C4B0;
+  --color-primary-400: #4DA58B;
+  --color-primary-500: #245C4A;
+  --color-primary-600: #1D4C3D;
+  --color-primary-700: #173D31;
+  --color-primary-800: #122E25;
+  --color-primary-900: #0C1F19;
+  --color-accent-green: #10B981;
+  --color-accent-amber: #F59E0B;
+  --color-accent-red: #EF4444;
+  --color-accent-blue: #3B82F6;
+  --color-accent-purple: #8B5CF6;
+
+  --font-sans: Inter, Geist, Manrope, system-ui, -apple-system, sans-serif;
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --shadow-card: 0 2px 8px rgb(24 55 39 / 0.035);
+  --shadow-card-hover: 0 6px 18px rgb(24 55 39 / 0.07);
+  --shadow-modal: 0 20px 60px -12px rgb(24 55 39 / 0.2);
+}
 
 @layer base {
-  :root {
-    --color-canvas: #F7F8F4;
-    --color-surface: #FFFFFF;
-    --color-primary: #245C4A;
-    --color-ink: #18201D;
-    --color-muted: #59675F;
-    --color-border: #E3E7E2;
+  *, ::before, ::after, ::backdrop, ::file-selector-button {
+    border-color: var(--color-gray-200);
   }
+
+  input::placeholder, textarea::placeholder { color: var(--color-gray-400); }
 
   body {
     background-color: #F7F8F4;
@@ -26,12 +56,13 @@
   p { text-wrap: pretty; }
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   button, a { touch-action: manipulation; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
   button:not(:disabled), a { transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms ease; }
   button:not(:disabled):active { transform: translateY(1px); }
   button:disabled { cursor: not-allowed; }
   :where(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid #245C4A; outline-offset: 3px; }
   input, select, textarea { accent-color: #245C4A; }
-  dialog { color: #18201D; }
+  dialog { color: #18201D; margin: auto; }
 
   /* Financial numbers always use tabular numbers for clear alignment */
   .tabular-nums {
@@ -40,7 +71,6 @@
 }
 
 @layer components {
-  /* Hallmark · pre-emit critique: P5 H5 E4 S5 R5 V4 */
   .workspace { @apply grid min-w-0 gap-5 sm:gap-7; }
   .workspace-heading { @apply flex min-w-0 flex-col items-start justify-between gap-4 sm:flex-row sm:items-end; }
   .workspace-heading h1 { @apply text-3xl font-extrabold tracking-tight text-ink sm:text-4xl; overflow-wrap: anywhere; }
@@ -50,7 +80,7 @@
   .workspace-overview { @apply grid min-w-0 gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]; }
   .workspace-focus { @apply flex min-w-0 flex-col items-start rounded-2xl p-5 sm:p-6; background: var(--workspace-wash); }
   .workspace-focus h2 { @apply text-lg font-semibold text-ink; overflow-wrap: anywhere; }
-  .workspace-value { @apply mb-3 mt-2 break-words text-3xl font-extrabold tracking-tight text-ink tabular-nums sm:text-4xl; }
+  .workspace-value { @apply mb-3 mt-2 wrap-break-word text-3xl font-extrabold tracking-tight text-ink tabular-nums sm:text-4xl; }
   .workspace-unavailable { @apply mb-3 text-sm text-ink-muted; }
   .workspace-text-link { @apply mt-auto inline-flex min-h-11 items-center gap-2 self-start whitespace-nowrap text-sm font-semibold text-primary-800 hover:underline; }
   .workspace-panel { @apply min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5; }
@@ -59,9 +89,9 @@
   .workspace-row { @apply grid min-h-11 grid-cols-[0.65rem_minmax(0,1fr)_auto_1rem] items-center gap-2 rounded-md py-2.5 text-sm hover:bg-canvas; }
   .workspace-row-value { @apply text-right text-xs font-semibold tabular-nums sm:text-sm; }
   .workspace-dot { @apply h-2 w-2 rounded-full; background: var(--workspace-signal); }
-  .workspace [data-tone="mint"] { --workspace-wash: theme('colors.primary.100'); --workspace-signal: theme('colors.primary.500'); }
-  .workspace [data-tone="amber"] { --workspace-wash: theme('colors.amber.50'); --workspace-signal: theme('colors.amber.700'); }
-  .workspace [data-tone="blue"] { --workspace-wash: theme('colors.sky.50'); --workspace-signal: theme('colors.sky.700'); }
+  .workspace [data-tone="mint"] { --workspace-wash: var(--color-primary-100); --workspace-signal: var(--color-primary-500); }
+  .workspace [data-tone="amber"] { --workspace-wash: var(--color-amber-50); --workspace-signal: var(--color-amber-700); }
+  .workspace [data-tone="blue"] { --workspace-wash: var(--color-sky-50); --workspace-signal: var(--color-sky-700); }
   .workspace-shortcuts { @apply mt-2 flex flex-wrap gap-x-4; }
   .workspace-shortcuts a { @apply inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-primary-700 hover:underline; }
   .workspace-directory h2 { @apply mb-3 flex items-center gap-2 text-lg font-bold; }
@@ -90,7 +120,7 @@
   .header-search { @apply inline-flex items-center justify-center gap-2 text-sm text-ink-muted rounded-xl p-3 md:px-3 md:py-2.5 md:bg-canvas md:border md:border-border hover:text-primary-700; min-height: 2.75rem; }
   .header-search kbd { @apply ml-5 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[10px]; }
   .avatar-initials { @apply flex items-center justify-center h-9 w-9 rounded-xl bg-primary-50 text-primary-700 text-xs font-bold; }
-  .profile-popover { @apply absolute right-0 mt-3 w-72 max-w-[calc(100vw-2rem)] bg-surface border border-border rounded-2xl shadow-modal overflow-hidden z-40; }
+  .profile-popover { @apply absolute right-0 mt-3 w-72 max-w-[calc(100vw_-_2rem)] bg-surface border border-border rounded-2xl shadow-modal overflow-hidden z-40; }
   .btn-primary { @apply rounded-lg bg-primary-700 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-60; }
   .btn-secondary { @apply rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60; }
   .app-dialog { @apply bg-surface border border-border rounded-2xl shadow-modal p-0; max-height: 90dvh; }

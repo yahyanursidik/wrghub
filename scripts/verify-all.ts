@@ -1,6 +1,8 @@
+import 'dotenv/config';
+import { postgresSsl, requirePostgresUrl } from '../src/db/postgres-connection.ts';
 import postgres from 'postgres';
 
-const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_O4jVKCzUWex8@ep-damp-queen-azh98l8v-pooler.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
+const DATABASE_URL = requirePostgresUrl();
 const BASE_URL = 'http://localhost:4321';
 
 async function runVerification() {
@@ -8,7 +10,7 @@ async function runVerification() {
   console.log('  WARGAHUB — AUTOMATED END-TO-END VERIFICATION SUITE');
   console.log('====================================================\n');
 
-  const sql = postgres(DATABASE_URL);
+  const sql = postgres(DATABASE_URL, { ssl: postgresSsl(DATABASE_URL) });
   let passedTests = 0;
   let totalTests = 0;
 

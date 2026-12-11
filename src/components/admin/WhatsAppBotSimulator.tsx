@@ -958,7 +958,7 @@ export const WhatsAppBotSimulator: React.FC<WhatsAppBotSimulatorProps> = ({
 
                         <div className="flex flex-wrap gap-1 pt-1">
                           {tpl.tags.map((tag, idx) => (
-                            <span key={idx} className="px-1.5 py-0.2 bg-canvas text-ink-muted rounded text-[9px] font-mono border border-border">
+                            <span key={idx} className="px-1.5 py-0.2 bg-canvas text-ink-muted rounded-sm text-[9px] font-mono border border-border">
                               #{tag}
                             </span>
                           ))}
@@ -1405,12 +1405,12 @@ export const WhatsAppBotSimulator: React.FC<WhatsAppBotSimulatorProps> = ({
                     <td className="p-3 font-bold text-ink">{log.tpl}</td>
                     <td className="p-3 text-ink">{log.target}</td>
                     <td className="p-3">
-                      <span className="px-2 py-0.5 rounded bg-canvas text-ink text-[10px] font-bold border border-border">
+                      <span className="px-2 py-0.5 rounded-sm bg-canvas text-ink text-[10px] font-bold border border-border">
                         {log.type}
                       </span>
                     </td>
                     <td className="p-3">
-                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                         ✓ {log.status}
                       </span>
                     </td>

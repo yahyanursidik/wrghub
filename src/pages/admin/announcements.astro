@@ -22,7 +22,7 @@ const published = !canPublish && announcements ? filterAnnouncementsForUser(anno
     <header class="workspace-heading"><div><p class="workspace-kicker">Informasi lingkungan</p><h1>Pengumuman</h1></div></header>
     <section class="workspace-panel" aria-label="Pengumuman terbit">
       {published.length ? <ul class="divide-y divide-border">{published.map(item => <li class="py-3">
-        <h2 class="break-words">{item.title}</h2><p class="whitespace-pre-line break-words text-sm text-ink-muted">{item.content}</p>
+        <h2 class="wrap-break-word">{item.title}</h2><p class="whitespace-pre-line wrap-break-word text-sm text-ink-muted">{item.content}</p>
       </li>)}</ul> : <p class="text-sm text-ink-muted">{announcements === null ? 'Pengumuman belum bisa dimuat.' : 'Belum ada pengumuman untuk peran ini.'}</p>}
     </section>
   </div>}

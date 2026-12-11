@@ -1,8 +1,9 @@
 import postgres from 'postgres';
 import { client as sqliteClient } from '../src/db/index';
 import 'dotenv/config';
+import { postgresSsl, requirePostgresUrl } from '../src/db/postgres-connection.ts';
 
-const connectionString = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_O4jVKCzUWex8@ep-damp-queen-azh98l8v-pooler.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require';
+const connectionString = requirePostgresUrl();
 
 interface KavlingData {
   no: number;
@@ -195,7 +196,7 @@ async function importKavling() {
   console.log('  WARGAHUB — IMPORT DATA 13 UNIT SISTEM KAVLING / KVa           ');
   console.log('================================================================\n');
 
-  const sql = postgres(connectionString, { ssl: 'require', max: 5 });
+  const sql = postgres(connectionString, { ssl: postgresSsl(connectionString), max: 5 });
   const communityId = 'comm-01';
 
   // 1. Ensure Community & Settings

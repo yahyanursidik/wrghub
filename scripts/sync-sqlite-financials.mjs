@@ -1,9 +1,10 @@
 import postgres from 'postgres';
 import { createClient } from '@libsql/client';
 import 'dotenv/config';
+import { postgresSsl, requirePostgresUrl } from '../src/db/postgres-connection.ts';
 
-const connectionString = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_O4jVKCzUWex8@ep-damp-queen-azh98l8v-pooler.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require';
-const sql = postgres(connectionString);
+const connectionString = requirePostgresUrl();
+const sql = postgres(connectionString, { ssl: postgresSsl(connectionString) });
 const sqliteClient = createClient({ url: 'file:data/wargahub.db' });
 
 async function syncSqlite() {

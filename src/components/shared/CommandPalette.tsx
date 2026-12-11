@@ -55,7 +55,7 @@ export const CommandPalette: React.FC<Props> = ({ isOpen, onClose, role = 'CHAIR
     <div className="flex items-center gap-3 px-5 py-4 border-b border-border">
       <Search size={21} className="text-primary-600 shrink-0" />
       <input autoFocus aria-label="Cari menu, rumah atau nama warga" placeholder={canSearchProperties ? 'Cari menu, rumah, atau nama warga…' : 'Cari menu…'}
-        className="flex-1 min-w-0 bg-transparent text-base py-2 outline-none" value={query}
+        className="flex-1 min-w-0 bg-transparent text-base py-2 outline-hidden" value={query}
         onChange={event => setQuery(event.target.value)}
         onKeyDown={event => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

@@ -937,7 +937,7 @@ export const FacilitiesManager: React.FC<FacilitiesManagerProps> = ({
                               prev.includes(fac.id) ? prev.filter(id => id !== fac.id) : [...prev, fac.id]
                             );
                           }}
-                          className="mt-1 rounded border-border text-primary-600"
+                          className="mt-1 rounded-sm border-border text-primary-600"
                         />
                         <div>
                           <div className="flex items-center gap-2">
@@ -1321,7 +1321,7 @@ export const FacilitiesManager: React.FC<FacilitiesManagerProps> = ({
                   <div key={stf.id} className="p-4 bg-canvas rounded-2xl border border-border space-y-3 shadow-xs hover:border-purple-200 transition-colors">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-[10px] text-purple-800 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
+                        <span className="font-mono font-bold text-[10px] text-purple-800 bg-purple-50 px-2 py-0.5 rounded-sm border border-purple-200">
                           {stf.id}
                         </span>
                         <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${

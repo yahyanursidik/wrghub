@@ -1,0 +1,11 @@
+.git
+.agents
+.astro
+.vercel
+node_modules
+.pnpm-store
+dist
+data
+scratch
+backups
+.env*

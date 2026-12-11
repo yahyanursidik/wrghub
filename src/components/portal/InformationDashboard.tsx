@@ -30,8 +30,8 @@ export function InformationDashboard({ name, role, news }: { name: string; role:
     <section className="workspace-panel" aria-labelledby="information-announcements">
       <h2 id="information-announcements">Pengumuman</h2>
       {news?.length ? <ul className="divide-y divide-border">{news.map(item => <li key={item.id} className="py-3">
-        <h3 className="break-words text-sm font-semibold">{item.title}</h3>
-        <p className="mt-1 whitespace-pre-line break-words text-sm text-ink-muted">{item.content}</p>
+        <h3 className="wrap-break-word text-sm font-semibold">{item.title}</h3>
+        <p className="mt-1 whitespace-pre-line wrap-break-word text-sm text-ink-muted">{item.content}</p>
       </li>)}</ul> : <p className="text-sm text-ink-muted">{news === null ? 'Pengumuman belum bisa dimuat.' : 'Belum ada pengumuman untuk akun ini.'}</p>}
     </section>
     <nav className="workspace-shortcuts" aria-label="Informasi publik">

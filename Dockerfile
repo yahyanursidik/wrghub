@@ -1,38 +1,36 @@
-# Multi-stage Production Dockerfile for WargaHub
-# Stage 1: Build Dependencies & Compile Assets
-FROM node:20-alpine AS builder
-
+FROM node:24-bookworm-slim AS base
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
-# Install build dependencies
-COPY package*.json ./
-RUN npm ci
+FROM base AS builder
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN npm install --global --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')" \
+    && pnpm install --frozen-lockfile
 
-# Copy source code and build project
-COPY . .
+COPY astro.config.mjs prisma.config.ts tsconfig.json ./
+COPY prisma ./prisma
+COPY public ./public
+COPY src ./src
+ARG WARGAHUB_PUBLIC_URL
 ENV ASTRO_TELEMETRY_DISABLED=1
-RUN node ./node_modules/astro/astro.js build
+RUN pnpm build
 
-# Stage 2: Minimal Production Image
-FROM node:20-alpine AS runner
+FROM builder AS production-dependencies
+RUN pnpm install --prod --offline --frozen-lockfile
 
-WORKDIR /app
+FROM base AS runner
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=4321
+RUN mkdir /app/data && chown node:node /app /app/data
 
-ENV NODE_ENV=production
-ENV HOST=0.0.0.0
-ENV PORT=4321
+COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/dist ./dist
+COPY package.json prod-server.mjs ./
 
-# Copy only production dependencies and built distribution
-COPY package*.json ./
-RUN npm ci --omit=dev && npm cache clean --force
-
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/prod-server.mjs ./prod-server.mjs
-
+USER node
 EXPOSE 4321
-
-# Healthcheck configuration
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:4321/api/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["node", "--eval", "fetch('http://127.0.0.1:' + process.env.PORT + '/api/health').then(res => process.exit(res.ok ? 0 : 1), () => process.exit(1))"]
 
 CMD ["node", "prod-server.mjs"]

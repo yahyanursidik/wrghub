@@ -839,7 +839,7 @@ export const VotingManager: React.FC<VotingManagerProps> = ({ initialTab = 'elec
                               prev.includes(p.id) ? prev.filter(id => id !== p.id) : [...prev, p.id]
                             );
                           }}
-                          className="mt-1 rounded border-border text-primary-600"
+                          className="mt-1 rounded-sm border-border text-primary-600"
                         />
                         <div>
                           <div className="flex items-center gap-2 mb-1">
@@ -849,7 +849,7 @@ export const VotingManager: React.FC<VotingManagerProps> = ({ initialTab = 'elec
                             <span className="text-xs text-ink-muted font-semibold">
                               Estimasi Pagu: <strong>{formatRupiah(p.budget)}</strong>
                             </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold ${
                               p.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
                             }`}>
                               {p.status === 'ACTIVE' ? 'AKTIF' : 'DITUTUP'}

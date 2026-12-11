@@ -853,7 +853,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
                               prev.includes(ann.id) ? prev.filter(id => id !== ann.id) : [...prev, ann.id]
                             );
                           }}
-                          className="rounded border-border text-primary-600"
+                          className="rounded-sm border-border text-primary-600"
                         />
                         {getCategoryBadge(ann.category)}
                         {ann.isPinned && (
@@ -979,7 +979,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
                               setSelectedAnnIds(paginatedAnnouncements.map(a => a.id));
                             }
                           }}
-                          className="rounded border-border text-primary-600"
+                          className="rounded-sm border-border text-primary-600"
                         />
                       </th>
                       <th className="py-3 px-4">Judul Pengumuman</th>
@@ -1004,7 +1004,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
                                   prev.includes(ann.id) ? prev.filter(id => id !== ann.id) : [...prev, ann.id]
                                 );
                               }}
-                              className="rounded border-border text-primary-600"
+                              className="rounded-sm border-border text-primary-600"
                             />
                           </td>
 
@@ -1211,7 +1211,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
                     <span className="font-mono font-bold text-[10px] text-primary-800 bg-primary-50 px-2.5 py-0.5 rounded-lg border border-primary-200">
                       {agd.date}
                     </span>
-                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-black rounded text-[10px]">
+                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-black rounded-sm text-[10px]">
                       ⏰ {agd.time}
                     </span>
                   </div>
@@ -1276,7 +1276,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
               {templates.map((tpl) => (
                 <div key={tpl.id} className="p-4 bg-canvas rounded-2xl border border-border space-y-3 shadow-xs">
                   <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 bg-primary-100 text-primary-900 font-bold rounded text-[10px]">
+                    <span className="px-2.5 py-0.5 bg-primary-100 text-primary-900 font-bold rounded-sm text-[10px]">
                       {tpl.category}
                     </span>
                     <span className="font-mono text-[10px] text-ink-muted">{tpl.id}</span>
@@ -1339,7 +1339,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
               <div className="p-4 bg-canvas rounded-2xl border border-border space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-ink">🌐 Seluruh Warga Komplek</span>
-                  <span className="px-2 py-0.5 bg-teal-100 text-teal-900 font-bold rounded text-[10px]">{totalProperties} Rumah</span>
+                  <span className="px-2 py-0.5 bg-teal-100 text-teal-900 font-bold rounded-sm text-[10px]">{totalProperties} Rumah</span>
                 </div>
                 <p className="text-ink-muted text-[11px] leading-relaxed">
                   Seluruh unit rumah dan warga terdaftar aktif dalam database paguyuban komplek.
@@ -1349,7 +1349,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
               <div className="p-4 bg-canvas rounded-2xl border border-border space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-ink">🏘️ Kluster Blok Tertentu</span>
-                  <span className="px-2 py-0.5 bg-blue-100 text-blue-900 font-bold rounded text-[10px]">Filter Blok</span>
+                  <span className="px-2 py-0.5 bg-blue-100 text-blue-900 font-bold rounded-sm text-[10px]">Filter Blok</span>
                 </div>
                 <p className="text-ink-muted text-[11px] leading-relaxed">
                   Pengumuman khusus per-blok (pemeliharaan pipa air, got selokan, atau kegiatan internal blok).
@@ -1359,7 +1359,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
               <div className="p-4 bg-canvas rounded-2xl border border-border space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-ink">🏡 Pemilik / Penyewa Saja</span>
-                  <span className="px-2 py-0.5 bg-purple-100 text-purple-900 font-bold rounded text-[10px]">Segmentasi Hak</span>
+                  <span className="px-2 py-0.5 bg-purple-100 text-purple-900 font-bold rounded-sm text-[10px]">Segmentasi Hak</span>
                 </div>
                 <p className="text-ink-muted text-[11px] leading-relaxed">
                   Pengumuman tertarget untuk musyawarah kepemilikan unit atau tata tertib penyewa.
@@ -1469,7 +1469,7 @@ export const AnnouncementsManager: React.FC<AnnouncementsManagerProps> = ({
                   id="isPinnedCheck"
                   checked={formIsPinned}
                   onChange={(e) => setFormIsPinned(e.target.checked)}
-                  className="rounded border-border text-primary-600"
+                  className="rounded-sm border-border text-primary-600"
                 />
                 <label htmlFor="isPinnedCheck" className="font-bold text-ink cursor-pointer select-none">
                   📌 Sematkan Pengumuman (Tampil di bagian paling atas beranda warga)

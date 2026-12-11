@@ -1,8 +1,9 @@
 import postgres from 'postgres';
 import { client as sqliteClient } from '../src/db/index';
 import 'dotenv/config';
+import { postgresSsl, requirePostgresUrl } from '../src/db/postgres-connection.ts';
 
-const connectionString = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_O4jVKCzUWex8@ep-damp-queen-azh98l8v-pooler.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require';
+const connectionString = requirePostgresUrl();
 
 async function cleanDemoData() {
   console.log('====================================================');
@@ -11,7 +12,7 @@ async function cleanDemoData() {
 
   // 1. NEON POSTGRESQL CLEANUP
   console.log('1. Menghubungkan ke Neon PostgreSQL...');
-  const sql = postgres(connectionString, { ssl: 'require', max: 5 });
+  const sql = postgres(connectionString, { ssl: postgresSsl(connectionString), max: 5 });
 
   console.log('2. Menghapus referensi foreign key pada users...');
   await sql`UPDATE users SET person_id = NULL, property_id = NULL, property_code = NULL;`;

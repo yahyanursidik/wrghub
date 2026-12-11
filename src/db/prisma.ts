@@ -2,8 +2,9 @@ import 'dotenv/config';
 import pg from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
+import { postgresSsl, requirePostgresUrl } from './postgres-connection';
 
-const connectionString = process.env.DATABASE_URL || 'postgresql://neondb_owner:npg_O4jVKCzUWex8@ep-damp-queen-azh98l8v-pooler.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require';
+const connectionString = requirePostgresUrl();
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -15,7 +16,7 @@ const pool = globalForPrisma.pgPool ?? new pg.Pool({
   max: 10,
   idleTimeoutMillis: 20000,
   connectionTimeoutMillis: 10000,
-  ssl: { rejectUnauthorized: false },
+  ssl: postgresSsl(connectionString) === 'require',
 });
 
 const adapter = new PrismaPg(pool);

@@ -1,4 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["sin1"]
+  "regions": ["sin1"],
+  "installCommand": "npm exec --yes --package=\"$(node -p 'require(\"./package.json\").packageManager')\" -- pnpm install --frozen-lockfile",
+  "buildCommand": "npm run build"
 }
