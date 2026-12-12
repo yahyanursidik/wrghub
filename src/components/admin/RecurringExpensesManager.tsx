@@ -60,8 +60,7 @@ export function RecurringExpensesManager({config,accounts,categories,canWrite}:P
   async function showPreview(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setBusy(true);setError('');setNotice('');setPosted([]);setPreview(null);setSelected([]);
     try {
-      const next = await loadPreview(month);
-      setPreview(next);setSelected(next.rows.filter(row=>row.state==='READY').map(row=>row.itemId));
+      setPreview(await loadPreview(month));
     } catch(error) {setError(failure(error));}
     finally {setBusy(false);}
   }

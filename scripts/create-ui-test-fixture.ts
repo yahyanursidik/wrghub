@@ -32,6 +32,14 @@ try {
     INSERT INTO payments (id,property_id,billing_period_id,invoice_id,amount,reference,status,paid_at) VALUES ('payment-test','prop-a-01','period-test','invoice-a-01',250000,'PRIVATE-FINANCIAL-FIXTURE-REFERENCE','PENDING','2026-10-10');
     INSERT INTO invoices (id,property_id,billing_period_id,invoice_number,status,subtotal,total,paid_amount,due_date,issued_at) VALUES ('invoice-wa-test','prop-a-02','period-wa-test','INV-WA-TEST','PARTIAL',300000,300000,100000,'2025-12-31','2025-12-01');
   `);
+  const recurringPlans = [
+    {id:'test-water-plan',title:'Galon pos uji',expensePurpose:'POST_WATER'},
+    {id:'test-electric-plan',title:'Listrik pos uji',expensePurpose:'POST_ELECTRICITY'},
+  ].map(item=>({...item,amount:20000,executionDay:1,accountId:'acc-main',categoryId:'cat-pemeliharaan',isActive:true}));
+  await client.execute({
+    sql:"INSERT INTO settings (id,key,value) VALUES ('recurring-test','recurring_expenses_config',?)",
+    args:[JSON.stringify(recurringPlans)],
+  });
   const { setLocalCredentialHash } = await import('../src/services/local-credentials.service');
   await setLocalCredentialHash('ui-admin', hashPassword(password));
   await setLocalCredentialHash('ui-resident', hashPassword(password));

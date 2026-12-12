@@ -20,21 +20,26 @@ export interface PublicJournalEntry {reference:string;date:string;direction:'IN'
 export interface PublicDuesMonth {
   month:number;billed:number;paid:number;partial:number;unpaid:number;billedAmount:number;received:number;remaining:number;
 }
+export interface PublicDuesHouse {
+  code:string;
+  status:'paid'|'partial'|'unpaid'|'unbilled';
+  arrearsMonths:number;
+}
 export interface PublicDuesArrears {
   asOf:string;homes:number;remaining:number;hasUndatedPayments:boolean;
   byMonths:{months:number;homes:number;remaining:number}[];
 }
 export interface PublicExpenseReport {
   month:string;total:number;net:number;
-  byNature:Record<PublicExpenseClassification['expenseNature'],number>;
-  byPurpose:Record<PublicExpenseClassification['expensePurpose'],number>;
+  byNature:Partial<Record<PublicExpenseClassification['expenseNature'],number>>;
+  byPurpose:Partial<Record<PublicExpenseClassification['expensePurpose'],number>>;
   recent:{reference:string;date:string;category:PublicCashCategory;amount:number;reversal:boolean;expense:PublicExpenseClassification}[];
 }
 export interface PublicTransparencyData {
   period:PublicReportPeriod;periodLabel:string;currentMonth:string;previousMonth:string|null;nextMonth:string|null;
   communityName:string;bank:{name:string;number:string;holder:string}|null;
-  cash:CashPeriodSummary|null;cashReconciled:boolean;duesCash:number;loanCashIn:number;loanCashOut:number;homes:number;dues:PublicDuesMonth[];
-  duesArrears:PublicDuesArrears|null;
+  cash:CashPeriodSummary|null;cashReconciled:boolean;duesCash:number;loanCashIn:number;loanCashOut:number;dues:PublicDuesMonth[];
+  duesArrears:PublicDuesArrears|null;duesHouses:PublicDuesHouse[];
   outgoing:{category:PublicCashCategory;amount:number}[];journal:{rows:PublicJournalEntry[];total:number;page:number};expenses:PublicExpenseReport|null;
   shareUrl:string;qrCode:string;
   duty:{handover:string;current:number;upcoming:{date:string;turn:number}[]}|null;

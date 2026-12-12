@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import QRCode from 'qrcode';
 import { readSnapshot, type Query } from '../db/operational-query';
-import { BILLING_COMMUNITY_ID, billingMonthKey, billingMonthLabel } from '../lib/billing-data';
-import { currentFinanceMonth, financeMonthPattern, ledgerSources, monthBounds } from '../lib/cash-data';
-import { classifyExpense, expenseNatures, expensePurposes } from '../lib/expense-classification';
+import { billingMonthKey, billingMonthLabel } from '../lib/billing-data';
+import { currentFinanceMonth, ledgerSources, monthBounds } from '../lib/cash-data';
+import { classifyExpense } from '../lib/expense-classification';
 import { roundCash } from '../lib/planning-data';
 import { PUBLIC_CSV_LIMIT, PUBLIC_JOURNAL_PAGE_SIZE, publicJournalParams, publicReportPath,
   type PublicCashCategory, type PublicExpenseReport, type PublicJournalEntry, type PublicReportFilters,
@@ -82,8 +82,8 @@ async function expenseReport(run:Query,month:string):Promise<PublicExpenseReport
     expenseMetadata+" WHERE "+expenseSources+" ORDER BY journal.entry_date DESC, "+
     "CASE WHEN journal.created_at IS NULL THEN 0 ELSE 1 END DESC,journal.created_at DESC,journal.id DESC",monthBounds(month));
   if(!rows.length) return null;
-  const byNature = { ...Object.fromEntries(Object.keys(expenseNatures).map(nature=>[nature,0])), UNCLASSIFIED:0 } as PublicExpenseReport['byNature'];
-  const byPurpose = Object.fromEntries(Object.keys(expensePurposes).map(purpose=>[purpose,0])) as PublicExpenseReport['byPurpose'];
+  const byNature:PublicExpenseReport['byNature'] = {};
+  const byPurpose:PublicExpenseReport['byPurpose'] = {};
   const recent:PublicExpenseReport['recent'] = [];
   let net = 0;
   for (const row of rows) {
@@ -92,17 +92,11 @@ async function expenseReport(run:Query,month:string):Promise<PublicExpenseReport
     const reversal = row.source_type==='EXPENSE_REVERSAL';
     const signedAmount = reversal ? -amount : amount;
     net += signedAmount;
-    byNature[expense.expenseNature] = roundCash(byNature[expense.expenseNature] + signedAmount);
-    byPurpose[expense.expensePurpose] = roundCash(byPurpose[expense.expensePurpose] + signedAmount);
+    byNature[expense.expenseNature] = roundCash((byNature[expense.expenseNature] ?? 0) + signedAmount);
+    byPurpose[expense.expensePurpose] = roundCash((byPurpose[expense.expensePurpose] ?? 0) + signedAmount);
     if (recent.length < 5) recent.push({reference:publicReference(row.id),date:row.entry_date,category:row.category,amount,reversal,expense});
   }
   return {month,total:rows.length,net:roundCash(net),byNature,byPurpose,recent};
-}
-async function publicExpenses(run:Query,month:string) {
-  const selected=await expenseReport(run,month);
-  if(selected) return selected;
-  const [prior]=await run<{month:string|null}>("SELECT MAX(SUBSTR(entry_date,1,7)) AS month FROM ledger_entries WHERE source_type='EXPENSE' AND entry_date<?",[month+'-01']);
-  return prior?.month && financeMonthPattern.test(prior.month) && prior.month>='1900-01' ? expenseReport(run,prior.month) : null;
 }
 async function publicDuty(run:Query):Promise<PublicTransparencyData['duty']> {
   const [row]=await run<{value:string}>("SELECT value FROM settings WHERE key='security_shift_roster'");
@@ -139,7 +133,7 @@ async function getPublicCashReport(run:Query,month:string) {
       "COALESCE(SUM(CASE WHEN source_type='STAFF_LOAN_DISBURSEMENT' THEN amount WHEN source_type='STAFF_LOAN_DISBURSEMENT_REVERSAL' THEN -amount ELSE 0 END),0) AS loan_out "+
       "FROM journal GROUP BY category",monthBounds(month)),
     areOperatingAccountsReconciled(month,run),
-    publicExpenses(run,month),
+    expenseReport(run,month),
   ]);
   const total=(name:'dues'|'loan_in'|'loan_out')=>roundCash(categories.reduce((sum,row)=>sum+Number(row[name]),0));
   return {cash,cashReconciled,duesCash:total('dues'),loanCashIn:total('loan_in'),loanCashOut:total('loan_out'),expenses,
@@ -155,21 +149,20 @@ export async function getPublicMonthlyReport(period:PublicReportPeriod,filters:P
   const shareUrl=new URL(publicReportPath(period,tab,tab==='public_ledger'?publicJournalParams(filters):{}),origin).toString();
   const [data,profile,qrCode]=await Promise.all([
     tab==='citizen_confirm'?null:readSnapshot(async run=>{
-      const [cashReport,duesReport,housing,journal,duty]=await Promise.all([
+      const [cashReport,duesReport,journal,duty]=await Promise.all([
         tab==='cashflow_summary'?getPublicCashReport(run,key):null,
-        needsDues?getPublicDues(run,period):null,
-        tab==='dues_breakdown'?run<{total:number|string}>("SELECT COUNT(*) AS total FROM properties WHERE community_id=? AND is_active=true AND lower(code) NOT LIKE '%dummy%' AND code<>'A-99'",[BILLING_COMMUNITY_ID]):null,
+        needsDues?getPublicDues(run,period,{includeHouseStatuses:tab==='dues_breakdown'}):null,
         tab==='public_ledger'?readPublicJournal(run,key,filters):null,
         tab==='audit_faq'?publicDuty(run):null,
       ]);
-      return {...cashReport,...duesReport,homes:Number(housing?.[0]?.total ?? 0),journal:journal ?? {rows:[],total:0,page:1},duty};
+      return {...cashReport,...duesReport,journal:journal ?? {rows:[],total:0,page:1},duty};
     }),
     getCommunityProfile({includeTariff:false,includeAccounts:tab==='citizen_confirm'}),
     QRCode.toDataURL(shareUrl,{margin:2,width:180}).catch(()=>''),
   ]);
   const previous=monthShift(period,-1);
   const next=monthShift(period,1);
-  return {cash:null,cashReconciled:false,duesCash:0,loanCashIn:0,loanCashOut:0,homes:0,dues:[],duesArrears:null,
+  return {cash:null,cashReconciled:false,duesCash:0,loanCashIn:0,loanCashOut:0,dues:[],duesArrears:null,duesHouses:[],
     journal:{rows:[],total:0,page:1},duty:null,expenses:null,outgoing:[],...data,
     period,periodLabel:billingMonthLabel(year,month),currentMonth,previousMonth:previous>='1900-01'?previous:null,nextMonth:next<=currentMonth?next:null,
     communityName:profile.communityName,bank:tab==='citizen_confirm' && profile.bankAccount?{name:profile.bankName,number:profile.bankAccount,holder:profile.accountHolder}:null,shareUrl,qrCode};

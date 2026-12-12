@@ -43,7 +43,7 @@ function ExpenseClassificationFields({record,social,preserveUnclassified=false}:
   const recurring = record && isRecurringExpense(record.id,record.details.recurringId);
   const unclassified = record?.expenseNature==='UNCLASSIFIED';
   const canStayUnclassified = preserveUnclassified && unclassified;
-  const defaultNature = record ? unclassified ? '' : record.expenseNature : social ? 'NON_ROUTINE' : '';
+  const defaultNature = record ? unclassified ? '' : record.expenseNature : 'NON_ROUTINE';
   return <>
     <div className="grid gap-3 sm:grid-cols-2">
       {recurring ? <div>
@@ -258,7 +258,7 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
       {!exact && !social && bookedByNature.size>0 && <section className="workspace-panel" aria-labelledby="booked-expense-natures">
         <h2 id="booked-expense-natures">Pengeluaran dibukukan dalam daftar ini</h2>
         <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {natureBreakdown.map(([key,label])=>(
+          {natureBreakdown.filter(([key])=>bookedByNature.has(key)).map(([key,label])=>(
             <div key={key} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border py-2 text-sm">
               <dt className="text-ink-muted">{label}</dt>
               <dd className="font-bold tabular-nums">{cashRupiah(bookedByNature.get(key) || 0)}</dd>

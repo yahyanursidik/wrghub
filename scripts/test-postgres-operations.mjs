@@ -205,7 +205,10 @@ try {
   const aggregateBill=await invoke(publicBill.location);
   assert.equal(aggregateBill.status,200);
   assert.match(aggregateBill.payload,/Rekap iuran/);
-  assert.doesNotMatch(aggregateBill.payload,/U-01|FIXTURE-FIRST|proof\.example\.invalid/);
+  const unpaidHouses = aggregateBill.payload.match(/<ul[^>]*aria-labelledby="dues-houses-unpaid"[^>]*>([\s\S]*?)<\/ul>/)?.[1] || '';
+  assert.match(unpaidHouses,/>U-01</);
+  assert.match(unpaidHouses,/>U-02</);
+  assert.doesNotMatch(aggregateBill.payload,/fixture-house-|Rumah Uji Satu|FIXTURE-FIRST|proof\.example\.invalid/);
   const receiptRoute=id=>'/api/receipts/verify?q='+encodeURIComponent('KW-'+id.toUpperCase());
   await call(receiptRoute(first.id),null,undefined,404);
   await call('/api/payments/verify',owner,{paymentId:first.id},403);
@@ -229,6 +232,8 @@ try {
   const second=await call('/api/payments/submit',owner2,{...payment,amount:150000,reference:'FIXTURE-SECOND'},201);
   const paid=await call('/api/payments/verify',treasurer2,{paymentId:second.id});
   assert.equal(paid.invoiceStatus,'PAID');
+  const paidReport = await invoke(publicBill.location);
+  assert.match(paidReport.payload.match(/<ul[^>]*aria-labelledby="dues-houses-paid"[^>]*>([\s\S]*?)<\/ul>/)?.[1] || '',/>U-01</);
   const complete=(await overview(owner)).invoices.find(item=>item.id===invoice.id);
   assert.equal(complete.remaining,0);
   assert.equal(complete.status,'paid');
@@ -438,12 +443,14 @@ try {
     [['BOOKED',generatedExpenseId,'POST_UTILITIES'],['READY',null,'POST_WATER']]);
   await call(recurringRoute+'/process',treasurer,{...recurringRequest,expectedVersion:movedRoutine.version},400);
   await call('/api/expenses/update',treasurer2,{id:generatedExpenseId,expenseDate:'2025-02-28',expensePurpose:'POST_ELECTRICITY'});
-  const previousExpenses=await invoke('/transparency/2025/03?tab=cashflow_summary',null);
-  assert.equal(previousExpenses.status,200);
-  assert.match(previousExpenses.payload.replace(/<!--[\s\S]*?-->/g,''),/Terakhir dibukukan: Februari 2025/);
-  assert.match(previousExpenses.payload,/Belum ada pengeluaran yang dibukukan pada periode ini/);
-  assert.match(previousExpenses.payload,/\/transparency\/2025\/02\?tab=public_ledger&amp;scope=expenses/);
-  assert.doesNotMatch(previousExpenses.payload,/Biaya rutin uji/);
+  const marchExpenses=await invoke('/transparency/2025/03?tab=cashflow_summary',null);
+  assert.equal(marchExpenses.status,200);
+  assert.match(marchExpenses.payload,/Belum ada pengeluaran yang dibukukan pada bulan ini/);
+  assert.doesNotMatch(marchExpenses.payload,/id="rincian-pengeluaran"|scope=expenses/);
+  const februaryExpenses=await invoke('/transparency/2025/02?tab=cashflow_summary',null);
+  assert.equal(februaryExpenses.status,200);
+  assert.match(februaryExpenses.payload,/\/transparency\/2025\/02\?tab=public_ledger&amp;scope=expenses/);
+  assert.doesNotMatch(februaryExpenses.payload,/Biaya rutin uji|Galon pos/);
   const publicExpenseArchive=await invoke('/transparency/2025/02?tab=public_ledger&scope=expenses&download=csv',null);
   assert.equal(publicExpenseArchive.status,200);
   assert.match(publicExpenseArchive.payload,/"Pengeluaran","Fasilitas umum","Keluar","15000"/);
@@ -698,8 +705,11 @@ try {
   assert.match(expenseOnly.payload,/Pembatalan pengeluaran/);
   assert.doesNotMatch(expenseOnly.payload,/Kasbon|Pembayaran iuran|JURNAL-GAJI-UJI-PRIVAT|PENERIMA-UJI-PRIVAT/);
   assert.equal(publicJournal.payload.trim().split('\n').length,5);
-  for(const page of [summary,publicDues,publicJournal,await invoke(publicPath+'?tab=public_ledger',null)])
-    assert.doesNotMatch(page.payload,/PETUGAS-UJI-PRIVAT|TUJUAN-UJI-PRIVAT|JURNAL-GAJI-UJI-PRIVAT|081298765409|U-01|U-02/);
+  const publicLedger=await invoke(publicPath+'?tab=public_ledger',null);
+  for(const page of [summary,publicDues,publicJournal,publicLedger])
+    assert.doesNotMatch(page.payload,/PETUGAS-UJI-PRIVAT|TUJUAN-UJI-PRIVAT|JURNAL-GAJI-UJI-PRIVAT|081298765409|fixture-house-/);
+  for(const page of [summary,publicJournal,publicLedger])
+    assert.doesNotMatch(page.payload,/U-01|U-02/);
   assert.ok((await invoke(publicPath+'?tab=public_ledger&page=2',null)).payload.includes('Halaman sebelumnya'));
   await sql("INSERT INTO settings(id,key,value) VALUES ('fixture-duty','security_shift_roster',$1)",
     [JSON.stringify({rotationStartDate:'2025-01-01',handoverTime:'07:30',shifts:[{staffName:'NAMA-JAGA-PRIVAT',phone:'085500001234'},{staffName:'PETUGAS-CADANGAN-PRIVAT'}]})]);

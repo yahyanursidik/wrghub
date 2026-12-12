@@ -1,7 +1,12 @@
 import type { Query } from '../db/operational-query';
 import { BILLING_COMMUNITY_ID, billingMonthKey, invoiceCollected, jakartaDate } from '../lib/billing-data';
 import { roundCash } from '../lib/planning-data';
-import type { PublicDuesArrears, PublicDuesMonth, PublicReportPeriod } from '../lib/transparency-data';
+import type { PublicDuesArrears, PublicDuesHouse, PublicDuesMonth, PublicReportPeriod } from '../lib/transparency-data';
+
+const eligibleHomes = `
+  SELECT id,code FROM properties
+  WHERE community_id=? AND is_active=true AND LOWER(code) NOT LIKE '%dummy%' AND code<>'A-99'
+`;
 
 type DuesRow = {
   id: string; property_id: string; year: number; month: number; status: string;
@@ -21,15 +26,17 @@ function recordedDate(value: string | Date | null) {
   return Number.isFinite(parsed) && new Date(parsed).toISOString().slice(0,10) === date ? date : '';
 }
 
-export async function getPublicDues(run: Query, period: PublicReportPeriod, asOf = jakartaDate()) {
-  const rows = await run<DuesRow>(`
+export async function getPublicDues(run: Query, period: PublicReportPeriod, {
+  asOf = jakartaDate(), includeHouseStatuses = false,
+}: {asOf?:string;includeHouseStatuses?:boolean} = {}) {
+  const [rows, homes] = await Promise.all([
+    run<DuesRow>(`
     WITH report_invoices AS (
       SELECT i.id,i.property_id,b.year,b.month,i.status,i.total,i.paid_amount,i.issued_at,i.paid_at
       FROM invoices i JOIN billing_periods b ON b.id=i.billing_period_id
-      JOIN properties h ON h.id=i.property_id
+      JOIN (${eligibleHomes}) h ON h.id=i.property_id
       WHERE (b.year<? OR (b.year=? AND b.month<=?))
         AND b.month BETWEEN 1 AND 12
-        AND h.community_id=? AND h.is_active=true AND LOWER(h.code) NOT LIKE '%dummy%' AND h.code<>'A-99'
         AND i.status NOT IN ('VOID','WAIVED','CANCELLED')
     ), applied AS (
       SELECT a.invoice_id,a.payment_id,SUM(a.amount) AS amount
@@ -48,7 +55,9 @@ export async function getPublicDues(run: Query, period: PublicReportPeriod, asOf
     FROM report_invoices i LEFT JOIN applied a ON a.invoice_id=i.id
     LEFT JOIN payments p ON p.id=a.payment_id AND p.status IN ('VERIFIED','REVERSED')
     LEFT JOIN reversals r ON r.source_id=p.id
-  `, [period.year, period.year, period.month, BILLING_COMMUNITY_ID]);
+    `, [BILLING_COMMUNITY_ID, period.year, period.year, period.month]),
+    includeHouseStatuses ? run<{id:string;code:string}>(eligibleHomes+' ORDER BY code,id',[BILLING_COMMUNITY_ID]) : [],
+  ]);
 
   const invoices = new Map<string, InvoiceAmounts>();
   for (const row of rows) {
@@ -87,8 +96,10 @@ export async function getPublicDues(run: Query, period: PublicReportPeriod, asOf
   }
   const dues: PublicDuesMonth[] = Array.from({length:period.month}, (_, index) =>
     ({month:index+1,billed:0,paid:0,partial:0,unpaid:0,billedAmount:0,received:0,remaining:0}));
+  const houses = new Map<string, PublicDuesHouse>(homes.map(({id,code})=>[id,{code,status:'unbilled',arrearsMonths:0}]));
   const buckets = new Map<number, PublicDuesArrears['byMonths'][number]>();
-  for (const months of houseMonths.values()) {
+  for (const [property, months] of houseMonths) {
+    const house = houses.get(property);
     let count = 0;
     let remaining = 0;
     for (const billed of months.values()) {
@@ -99,14 +110,15 @@ export async function getPublicDues(run: Query, period: PublicReportPeriod, asOf
         month.billedAmount += billed.total;
         month.received += billed.received;
         month.remaining += balance;
-        if (balance === 0) month.paid++;
-        else if (billed.received > 0) month.partial++;
-        else month.unpaid++;
+        const status = balance === 0 ? 'paid' : billed.received > 0 ? 'partial' : 'unpaid';
+        month[status]++;
+        if (house && billed.month === period.month) house.status = status;
       }
       if (balance <= 0) continue;
       count++;
       remaining += balance;
     }
+    if (house) house.arrearsMonths = count;
     if (!count) continue;
     const bucket = buckets.get(count) ?? { months:count, homes:0, remaining:0 };
     bucket.homes++;
@@ -124,5 +136,5 @@ export async function getPublicDues(run: Query, period: PublicReportPeriod, asOf
     asOf, byMonths, hasUndatedPayments, homes:byMonths.reduce((sum, bucket) => sum + bucket.homes, 0),
     remaining:roundCash(byMonths.reduce((sum, bucket) => sum + bucket.remaining, 0)),
   };
-  return { dues, duesArrears };
+  return { dues, duesArrears, duesHouses:[...houses.values()] };
 }

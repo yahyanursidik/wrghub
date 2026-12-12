@@ -5,7 +5,8 @@ import { billingMonthKey, billingMonthLabel, financeDate } from '../../lib/billi
 import { cashRupiah, financeMonth } from '../../lib/cash-data';
 import { expensePurposes } from '../../lib/expense-classification';
 import { PUBLIC_CSV_LIMIT, PUBLIC_JOURNAL_PAGE_SIZE, publicCashCategories, publicExpenseNatureLabels, publicJournalParams, publicReportPath,
-  type PublicDuesArrears, type PublicDuesMonth, type PublicExpenseReport, type PublicReportFilters, type PublicTransparencyData, type TransparencySubTab } from '../../lib/transparency-data';
+  type PublicDuesArrears, type PublicDuesHouse, type PublicDuesMonth, type PublicExpenseReport, type PublicReportFilters,
+  type PublicTransparencyData, type TransparencySubTab } from '../../lib/transparency-data';
 import { ModalDialog } from '../shared/ModalDialog';
 
 const tabs = [
@@ -19,6 +20,12 @@ const field='min-h-11 min-w-0 w-full rounded-lg border border-border bg-surface 
 const link='inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-primary-800 hover:underline';
 const panel='min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5';
 const number='tabular-nums [overflow-wrap:anywhere]';
+const houseStatusGroups = [
+  {status:'unpaid',label:'Belum bayar',tone:'bg-amber-50 text-amber-900'},
+  {status:'paid',label:'Lunas',tone:'bg-primary-50 text-primary-900'},
+  {status:'partial',label:'Dibayar sebagian',tone:'bg-sky-50 text-sky-900'},
+  {status:'unbilled',label:'Tanpa tagihan',tone:'bg-slate-100 text-slate-800'},
+] as const;
 
 function CashLine({label,amount,tone='text-ink'}:{label:string;amount:number;tone?:string}) {
   return <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border py-2.5 last:border-0">
@@ -31,6 +38,32 @@ function DuesAmounts({dues}:{dues:PublicDuesMonth}) {
       <div key={label} className="min-w-0 rounded-xl bg-canvas p-3"><dt className="text-sm font-medium text-ink-muted">{label}</dt>
         <dd className={'mt-1 text-lg font-bold '+number}>{cashRupiah(amount)}</dd></div>)}
   </dl>;
+}
+function HouseDuesStatuses({houses}:{houses:PublicDuesHouse[]}) {
+  return <section className="grid min-w-0 gap-3" aria-labelledby="status-iuran-rumah">
+    <div>
+      <h3 id="status-iuran-rumah" className="scroll-mt-24 text-lg font-bold">Status iuran per rumah</h3>
+      <p className="mt-1 text-sm text-ink-muted">Bulan tersisa dihitung dari tagihan yang belum lunas hingga bulan laporan.</p>
+    </div>
+    {houses.length ? <div className="grid items-start gap-3 sm:grid-cols-2">
+      {houseStatusGroups.map(({status,label,tone})=>{
+        const group = houses.filter(house=>house.status===status);
+        const heading = 'dues-houses-'+status;
+        const headingShape = group.length ? 'rounded-t-xl' : 'rounded-xl';
+        return <div key={status} className="min-w-0 rounded-xl border border-border">
+          <h4 id={heading} className={'flex flex-wrap items-baseline justify-between gap-x-2 px-3 py-2 text-sm font-semibold '+headingShape+' '+tone}>
+            {label} <span className="whitespace-nowrap font-medium tabular-nums">{group.length} rumah</span>
+          </h4>
+          {group.length>0 && <ul className="divide-y divide-border px-3" aria-labelledby={heading}>
+            {group.map(house=><li key={house.code} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-2 text-sm">
+              <span className="font-semibold [overflow-wrap:anywhere]">{house.code}</span>
+              {house.arrearsMonths>0 && <span className="text-xs text-ink-muted tabular-nums">{house.arrearsMonths} bulan tersisa</span>}
+            </li>)}
+          </ul>}
+        </div>;
+      })}
+    </div> : <p className="text-sm text-ink-muted">Belum ada rumah aktif untuk ditampilkan.</p>}
+  </section>;
 }
 function DuesArrears({arrears,periodLabel,heading:Heading}:{arrears:PublicDuesArrears;periodLabel:string;heading:'h2'|'h3'}) {
   return <section className={panel+' grid gap-2'} aria-labelledby="dues-arrears-heading">
@@ -49,13 +82,10 @@ function DuesArrears({arrears,periodLabel,heading:Heading}:{arrears:PublicDuesAr
     {arrears.hasUndatedPayments && <p className="text-sm text-ink-muted">Pembayaran lama yang belum memiliki tanggal mengikuti saldo pada tagihan.</p>}
   </section>;
 }
-function ExpenseCard({report,month,periodLabel}:{report:PublicExpenseReport|null;month:string;periodLabel:string}) {
-  const archived=Boolean(report && report.month!==month);
+function ExpenseCard({report,periodLabel}:{report:PublicExpenseReport|null;periodLabel:string}) {
   return <article className={panel+' grid content-start gap-3'} aria-label="Pengeluaran yang dibukukan">
     <h2 className="text-xl font-bold tracking-tight">Pengeluaran {periodLabel}</h2>
-    {(!report || archived) && <p className="text-sm text-ink-muted">Belum ada pengeluaran yang dibukukan pada periode ini.</p>}
-    {report && <div className={'grid min-w-0 gap-2 '+(archived?'rounded-xl border border-border bg-canvas p-3':'')}>
-      {archived && <h3 className="text-sm font-semibold">Terakhir dibukukan: {financeMonth(report.month)}</h3>}
+    {!report ? <p className="text-sm text-ink-muted">Belum ada pengeluaran yang dibukukan pada bulan ini.</p> : <div className="grid min-w-0 gap-2">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-1" aria-label="Total pengeluaran tercatat">
         <p className={'text-xl font-bold text-rose-800 '+number}>{cashRupiah(report.net)}</p>
         <p className="text-xs text-ink-muted">{report.total} entri · bersih setelah pembalikan</p>
@@ -84,16 +114,20 @@ function ExpenseBreakdown({report}:{report:PublicExpenseReport}) {
         <h3 className="text-base font-bold">Jenis pengeluaran</h3>
         <dl aria-label="Jenis pengeluaran">
           {(Object.entries(publicExpenseNatureLabels) as [keyof typeof report.byNature,string][])
-            .filter(([id])=>id!=='UNCLASSIFIED' || report.byNature[id]!==0)
-            .map(([id,label])=><CashLine key={id} label={label} amount={report.byNature[id]} />)}
+            .map(([id,label])=>{
+              const amount=report.byNature[id];
+              return amount!==undefined && <CashLine key={id} label={label} amount={amount} />;
+            })}
         </dl>
       </div>
       <div>
         <h3 className="text-base font-bold">Pos pengeluaran</h3>
         <dl aria-label="Pos pengeluaran">
           {(Object.entries(expensePurposes) as [keyof typeof report.byPurpose,string][])
-            .filter(([id])=>id!=='POST_UTILITIES' || report.byPurpose[id]!==0)
-            .map(([id,label])=><CashLine key={id} label={label} amount={report.byPurpose[id]} />)}
+            .map(([id,label])=>{
+              const amount=report.byPurpose[id];
+              return amount!==undefined && <CashLine key={id} label={label} amount={amount} />;
+            })}
         </dl>
       </div>
     </div>
@@ -110,7 +144,6 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
   const monthParams:Record<string,string>=tab==='public_ledger'?journalParams:{};
   const dues=data.dues.at(-1);
   const arrears=data.duesArrears;
-  const unbilled=Math.max(0,data.homes-(dues?.billed ?? 0));
   const outgoingPositive=data.outgoing.reduce((sum,item)=>sum+Math.max(0,item.amount),0);
   const canDownload=data.journal.total>0 && data.journal.total<=PUBLIC_CSV_LIMIT;
   const wargaDues='/warga?'+new URLSearchParams({tab:'iuran',month:key});
@@ -168,11 +201,11 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
             <p className="text-sm text-primary-100">{dues.paid} rumah lunas · {dues.partial} dibayar sebagian · {dues.unpaid} belum bayar</p>
           </> : <p className="text-sm text-primary-100">Belum ada tagihan iuran yang terbit pada periode ini.</p>}
           <div className="flex flex-wrap gap-x-4">
-            <a href={path('dues_breakdown')} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm font-semibold hover:underline">Rekap iuran <ArrowRight className="size-4" aria-hidden="true" /></a>
+            <a href={path('dues_breakdown')+'#status-iuran-rumah'} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm font-semibold hover:underline">Lihat status per rumah <ArrowRight className="size-4" aria-hidden="true" /></a>
             <a href={path('citizen_confirm')} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm font-semibold hover:underline">Cek iuran saya <ArrowRight className="size-4" aria-hidden="true" /></a>
           </div>
         </article>
-        <ExpenseCard report={data.expenses} month={key} periodLabel={data.periodLabel} />
+        <ExpenseCard report={data.expenses} periodLabel={data.periodLabel} />
       </div>
       <DuesArrears arrears={arrears} periodLabel={data.periodLabel} heading="h2" />
       {data.expenses && <ExpenseBreakdown report={data.expenses} />}
@@ -266,13 +299,8 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
           </div>
           <a href={path('citizen_confirm')} className={primary}>Cek iuran saya <ArrowRight className="size-4" aria-hidden="true" /></a>
         </div>
+        <HouseDuesStatuses houses={data.duesHouses} />
         <DuesAmounts dues={dues} />
-        <dl className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            ['Lunas',dues.paid,'bg-primary-50 text-primary-900'],['Dibayar sebagian',dues.partial,'bg-sky-50 text-sky-900'],
-            ['Belum bayar',dues.unpaid,'bg-amber-50 text-amber-900'],['Belum terbit',unbilled,'bg-slate-100 text-slate-800'],
-          ].map(([label,value,tone])=><div key={label} className={'rounded-xl p-3 '+tone}><dt className="text-xs font-semibold">{label}</dt><dd className="text-xl font-bold tabular-nums">{value}</dd></div>)}
-        </dl>
       </div>
       <DuesArrears arrears={arrears} periodLabel={data.periodLabel} heading="h3" />
       <div className={panel}>
