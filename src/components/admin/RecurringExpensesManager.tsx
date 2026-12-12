@@ -4,6 +4,7 @@ import { ArrowUpRight, CalendarCheck2, Plus, Repeat } from 'lucide-react';
 import { apiFetch } from '../../lib/api-fetch';
 import { financeDate, financePath } from '../../lib/billing-data';
 import { cashRupiah, currentFinanceMonth, financeMonth, type ExpenseCategory, type RecurringExpenseConfigItem, type RecurringPreviewRow } from '../../lib/cash-data';
+import { classifyExpense, expensePurposes, type ExpensePurpose } from '../../lib/expense-classification';
 import type { FinanceAccount } from '../../services/finance.service';
 import { FinanceDialog, FinanceEmpty, FinanceStatus, financeButton, financeField, financePost, financePrimary } from './FinanceWorkspace';
 
@@ -49,7 +50,7 @@ export function RecurringExpensesManager({config,accounts,categories,canWrite}:P
     const next = {id:edit?.id || 'rec-'+crypto.randomUUID(),title:str(data,'title'),amount:Number(str(data,'amount')),accountId:str(data,'account'),
       categoryId,categoryName:categories.find(item=>item.id===categoryId)?.name,executionDay:Number(str(data,'day')),frequency:annual?'YEARLY' as const:'MONTHLY' as const,
       executionMonth:annual?Number(str(data,'annualMonth')):undefined,vendor:str(data,'vendor') || undefined,
-      description:edit?.description,isActive:data.has('active')};
+      description:edit?.description,expensePurpose:(str(data,'expensePurpose') || undefined) as ExpensePurpose|undefined,isActive:data.has('active')};
     void store(edit?stored.items.map(item=>item.id===edit.id?next:item):[...stored.items,next]);
   }
   async function loadPreview(target:string) {
@@ -90,11 +91,16 @@ export function RecurringExpensesManager({config,accounts,categories,canWrite}:P
         {canConfigure && <button type="button" className={financePrimary} onClick={()=>open('new')}><Plus className="size-4" aria-hidden="true" />Tambah pos</button>}
       </header>
       {!stored.items.length ? <FinanceEmpty>Belum ada rencana pengeluaran rutin.</FinanceEmpty> : <ul className="divide-y divide-border">
-        {stored.items.map(item=><li key={item.id} className="grid min-w-0 items-center gap-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        {stored.items.map(item=>{
+          const category = categories.find(option=>option.id===item.categoryId);
+          const {expensePurpose} = classifyExpense({details:{expensePurpose:item.expensePurpose},categoryCode:category?.code,
+            categoryName:category?.name ?? item.categoryName,title:item.title});
+          return <li key={item.id} className="grid min-w-0 items-center gap-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
           <div className="min-w-0">
             <p className="font-semibold [overflow-wrap:anywhere]">{item.title}</p>
             <p className="mt-1 text-sm text-ink-muted [overflow-wrap:anywhere]">
               Tanggal {item.executionDay} · {item.frequency && item.frequency!=='MONTHLY' && item.executionMonth?financeMonth('2000-'+String(item.executionMonth).padStart(2,'0')).replace(' 2000','')+' setiap tahun':'Setiap bulan'} · {accounts.find(account=>account.id===item.accountId)?.name || 'Rekening tidak aktif'}
+              {' · '+expensePurposes[expensePurpose]}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2"><span className="font-bold tabular-nums">{cashRupiah(item.amount)}</span>
@@ -104,7 +110,7 @@ export function RecurringExpensesManager({config,accounts,categories,canWrite}:P
             {canConfigure && <button type="button" className={link} onClick={()=>open(item)}>Ubah</button>}
             <button type="button" className={link+' !text-rose-800'} onClick={()=>{setError('');setRemove(item);}}>Hapus rencana</button>
           </div>}
-        </li>)}
+        </li>})}
       </ul>}
     </section>
     <section className="workspace-panel grid min-w-0 gap-3">
@@ -123,7 +129,7 @@ export function RecurringExpensesManager({config,accounts,categories,canWrite}:P
             </label>}
             <div className="min-w-0">
               <p className="font-semibold [overflow-wrap:anywhere]">{row.title}</p>
-              <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">{financeDate(row.date)} · {row.accountName}</p>
+              <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">{financeDate(row.date)} · {row.accountName} · {expensePurposes[row.expensePurpose]}</p>
               {row.expenseId && <a href={financePath('/admin/expenses',{expense:row.expenseId})} className={link}>Lihat catatan <ArrowUpRight className="size-4" aria-hidden="true" /></a>}
             </div>
           </div>
@@ -136,6 +142,7 @@ export function RecurringExpensesManager({config,accounts,categories,canWrite}:P
     </section>
     <FinanceDialog open={Boolean(editor)} title={edit?'Ubah rencana rutin':'Tambah rencana rutin'} close={()=>setEditor(null)} busy={busy} error={error}>
       {editor && <form className="grid gap-3" onSubmit={submit} key={edit?.id || 'new'}>
+        <p className="text-sm text-ink-muted">Pembayaran yang dibukukan dari rencana ini masuk sebagai pengeluaran rutin di laporan warga.</p>
         <label className="text-sm font-semibold">Nama pengeluaran<input className={financeField} name="title" minLength={2} maxLength={200} required defaultValue={edit?.title} /></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-semibold">Nominal (Rp)<input className={financeField} name="amount" type="number" min="0.01" step="0.01" required defaultValue={edit?.amount} /></label>
@@ -145,6 +152,11 @@ export function RecurringExpensesManager({config,accounts,categories,canWrite}:P
           </select></label>
           <label className="text-sm font-semibold">Rekening<select className={financeField} name="account" required defaultValue={edit?.accountId || accounts[0]?.id}>
             {accounts.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+          <label className="text-sm font-semibold">Pos laporan warga<select className={financeField} name="expensePurpose" required={!edit} defaultValue={edit?.expensePurpose || ''}>
+            {!edit && <option value="" disabled>Pilih pos</option>}
+            {edit && !edit.expensePurpose && <option value="">Sesuai judul dan kategori</option>}
+            {Object.entries(expensePurposes).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </select></label>
           <label className="text-sm font-semibold">Frekuensi<select className={financeField} value={annual?'yearly':'monthly'} onChange={event=>setAnnual(event.target.value==='yearly')}>
             <option value="monthly">Bulanan</option><option value="yearly">Tahunan</option>

@@ -25,6 +25,8 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "audit:navigation": "node scripts/audit-navigation.mjs",
     "test:ledger": "node --import tsx scripts/test-ledger-integrity.ts",
+    "test:dues-public": "node --import tsx scripts/test-public-dues.ts",
+    "test:public-navigation": "node --import tsx scripts/test-public-navigation.ts",
     "test:finance-whatsapp": "node --import tsx scripts/test-finance-whatsapp.ts",
     "test:postgres": "node --import tsx scripts/test-postgres-operations.mjs",
     "test:authorization": "node --import tsx scripts/test-api-authorization.ts",

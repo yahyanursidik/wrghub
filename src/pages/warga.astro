@@ -4,6 +4,8 @@ import { InformationDashboard } from '../components/portal/InformationDashboard'
 import { PublicNavigation } from '../components/layout/PublicNavigation';
 import { filterAnnouncementsForUser, getAnnouncements } from '../services/announcement.service';
 import { getResidentOverview } from '../services/resident-overview.service';
+import { getResidentDocuments } from '../services/document.service';
+import { isResidentRole } from '../lib/access-policy';
 import { hasWorkspace } from '../lib/dashboard-workspace';
 import type { UserSession } from '../types/auth';
 import '../styles/global.css';
@@ -16,6 +18,7 @@ const [allAnnouncements, overview] = await Promise.all([
   infoOnly ? undefined : getResidentOverview(currentUser).catch(() => undefined),
 ]);
 const announcements = allAnnouncements ? filterAnnouncementsForUser(allAnnouncements, currentUser, overview?.property ?? null) : null;
+const documents = overview?.property ? await getResidentDocuments(overview.property.id,isResidentRole(currentUser.role)).catch(()=>null) : [];
 ---
 
 <!doctype html>
@@ -46,6 +49,7 @@ const announcements = allAnnouncements ? filterAnnouncementsForUser(allAnnouncem
       <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-4xl p-4 pb-24 sm:p-8">
         <InformationDashboard name={currentUser.fullName} role={currentUser.role} news={announcements} client:load />
       </main>
-    </> : <ResidentPortalView initialUser={currentUser} initialAnnouncements={announcements ?? []} announcementUnavailable={announcements === null} initialOverview={overview} initialSearch={Astro.url.search} client:load />}
+    </> : <ResidentPortalView initialUser={currentUser} initialAnnouncements={announcements ?? []} announcementUnavailable={announcements === null}
+      initialOverview={overview} initialDocuments={documents} initialSearch={Astro.url.search} client:load />}
   </body>
 </html>

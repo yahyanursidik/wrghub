@@ -269,32 +269,14 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
     }
   };
 
-  // ================= 1. SECURITY GUARDS STATE =================
-  const [guards, setGuards] = useState<SecurityGuard[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('wargahub_security_guards');
-        const deletedStr = localStorage.getItem('wargahub_deleted_guards');
-        const deletedIds: string[] = deletedStr ? JSON.parse(deletedStr) : [];
-        if (saved !== null) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const filtered = parsed.filter((g: any) => 
-              !deletedIds.includes(g.id) && 
-              !deletedIds.includes(g.fullName) &&
-              !g.fullName?.toLowerCase().includes('suparman') &&
-              !g.fullName?.toLowerCase().includes('joko') &&
-              !g.fullName?.toLowerCase().includes('bambang')
-            );
-            if (filtered.length > 0) return filtered;
-          }
-        }
-      } catch (e) {
-        console.warn(e);
-      }
-    }
-    return DEFAULT_GUARDS;
-  });
+  const [guards, setGuards] = useState<SecurityGuard[]>(DEFAULT_GUARDS);
+  useEffect(() => {
+    const stored = getPersisted('wargahub_security_guards', DEFAULT_GUARDS);
+    const deleted = getPersisted<string[]>('wargahub_deleted_guards', []);
+    const deletedIds = new Set(Array.isArray(deleted) ? deleted : []);
+    const list = Array.isArray(stored) ? stored : DEFAULT_GUARDS;
+    setGuards(list.filter(guard => guard?.id && !deletedIds.has(guard.id)));
+  }, []);
 
   // Teams List (Customizable)
   const initialTeams = ['Regu Piket 24 Jam', 'Regu A - Garuda', 'Regu B - Rajawali', 'Regu Cadangan & Fasum', 'Tim Kebersihan & Fasum'];
@@ -541,7 +523,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
     setGPhone('');
     setGEmergency('');
     setGCertification('GADA_PRATAMA');
-    setGRegNumber(`POL-REG-${Math.floor(100000 + Math.random() * 900000)}`);
+    setGRegNumber('');
     setGAssignedPost('Pos Gerbang Utama (Main Gate)');
     setGCustomPost('');
     setGShift('SHIFT_PAGI');
@@ -659,10 +641,13 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
         const nextGuards = guards.filter(g => g.id !== guardToDelete.id);
         setGuards(nextGuards);
         savePersisted('wargahub_security_guards', nextGuards);
-        addDeletedIds('wargahub_deleted_guards', [guardToDelete.id, guardToDelete.fullName]);
+        addDeletedIds('wargahub_deleted_guards', [guardToDelete.id]);
+        setSelectedGuardIds(ids => ids.filter(id => id !== guardToDelete.id));
         showToast(`Personel satpam ${guardToDelete.fullName} berhasil dinonaktifkan.`);
         setGuardToDelete(null);
         if (activeGuardView?.id === guardToDelete.id) setActiveGuardView(null);
+      } else {
+        showToast('Gagal menghapus data personel satpam.');
       }
     } catch (err) {
       console.error(err);
@@ -689,13 +674,11 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
     if (selectedGuardIds.length === 0) return;
     setBulkDeletingGuard(true);
     try {
-      const selectedNames = guards.filter(g => selectedGuardIds.includes(g.id)).map(g => g.fullName);
       const res = await fetch('/api/security/guards/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ids: selectedGuardIds,
-          names: selectedNames,
           reason: `Penonaktifan massal ${selectedGuardIds.length} personel satpam`,
         })
       });
@@ -704,10 +687,12 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
         const nextGuards = guards.filter(g => !selectedGuardIds.includes(g.id));
         setGuards(nextGuards);
         savePersisted('wargahub_security_guards', nextGuards);
-        addDeletedIds('wargahub_deleted_guards', [...selectedGuardIds, ...selectedNames]);
+        addDeletedIds('wargahub_deleted_guards', selectedGuardIds);
         showToast(`${selectedGuardIds.length} personel satpam berhasil dinonaktifkan secara massal.`);
         setSelectedGuardIds([]);
         setShowBulkDeleteGuardModal(false);
+      } else {
+        showToast('Gagal memproses penonaktifan massal.');
       }
     } catch (err) {
       console.error(err);
@@ -1615,6 +1600,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
       {/* ================= SUBTAB 1: PERSONEL & REGU JAGA ================= */}
       {activeTab === 'guards' && (
         <div className="space-y-4 animate-in fade-in duration-150">
+          <p className="text-sm text-ink-muted">Perubahan daftar personel disimpan di browser ini.</p>
           {/* KPI Mini Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-4 bg-surface rounded-2xl border border-border shadow-xs">
@@ -1772,7 +1758,7 @@ export const SecurityGateManager: React.FC<SecurityGateManagerProps> = ({
                   {paginatedGuards.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-8 text-center text-ink-muted">
-                        Tidak ada data personel satpam yang sesuai kriteria pencarian.
+                        {guards.length?'Tidak ada personel yang cocok dengan filter.':'Belum ada personel di daftar ini.'}
                       </td>
                     </tr>
                   ) : (

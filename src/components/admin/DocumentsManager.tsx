@@ -5,7 +5,7 @@ import { ModalDialog } from '../shared/ModalDialog';
 import { apiFetch } from '../../lib/api-fetch';
 
 const categories = { TATA_TERTIB: 'Tata tertib', LAPORAN_KEUANGAN: 'Laporan keuangan', SURAT_EDARAN: 'Surat edaran', SK_PENGURUS: 'SK pengurus', FORMULIR: 'Formulir' };
-export const DocumentsManager: React.FC<{ initialDocuments?: DocumentRecord[]; loadFailed?: boolean }> = ({ initialDocuments = [], loadFailed = false }) => {
+export const DocumentsManager: React.FC<{ initialDocuments?: DocumentRecord[]; loadFailed?: boolean; canCreate: boolean }> = ({ initialDocuments = [], loadFailed = false, canCreate }) => {
   const [documents, setDocuments] = useState(initialDocuments);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('ALL');
@@ -21,7 +21,7 @@ export const DocumentsManager: React.FC<{ initialDocuments?: DocumentRecord[]; l
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (!canCreate || saving) return;
     setSaving(true); setError('');
     try {
       if (!/^https:\/\//i.test(fileUrl)) throw new Error('Gunakan tautan dokumen HTTPS yang bisa diakses.');
@@ -34,14 +34,21 @@ export const DocumentsManager: React.FC<{ initialDocuments?: DocumentRecord[]; l
   };
 
   return <section className="space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">Dokumen</h1><p className="text-sm text-ink-muted mt-2">Arsip tautan dokumen komunitas. Simpan berkas di penyimpanan Anda, lalu tambahkan tautannya.</p></div><button onClick={() => { setError(''); setOpen(true); }} className="inline-flex gap-2 items-center bg-primary-600 text-white px-4 py-3 rounded-xl font-semibold text-sm"><Plus size={18} />Tambah dokumen</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div><h1 className="text-2xl font-semibold tracking-tight">Dokumen</h1><p className="text-sm text-ink-muted mt-2">Arsip tautan dokumen komunitas.</p></div>
+      {canCreate && <button type="button" onClick={() => { setError(''); setOpen(true); }} className="btn-primary inline-flex min-h-11 items-center gap-2"><Plus size={18} aria-hidden="true" />Tambah dokumen</button>}
+    </div>
     {loadFailed && <p role="alert" className="rounded-xl bg-red-50 text-red-800 p-4 text-sm">Arsip belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>}
     <div className="flex flex-col sm:flex-row gap-3"><div className="relative flex-1"><Search size={18} className="absolute top-3.5 left-3 text-ink-muted" /><input aria-label="Cari dokumen" value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari judul dokumen…" className="w-full rounded-xl border border-border bg-surface pl-10 pr-4 py-3 text-sm" /></div><select aria-label="Kategori dokumen" value={category} onChange={event => setCategory(event.target.value)} className="border border-border bg-surface rounded-xl px-3 py-3 text-sm"><option value="ALL">Semua kategori</option>{Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
     <div className="bg-surface border border-border rounded-2xl divide-y divide-border">
       {filtered.map(document => <article key={document.id} className="flex items-start sm:items-center justify-between gap-4 p-5"><div className="flex items-start gap-3 min-w-0"><FileText size={22} className="text-primary-700 shrink-0 mt-1" /><div><h2 className="text-sm font-semibold">{document.title}</h2><p className="text-xs text-ink-muted mt-2">{categories[document.category as keyof typeof categories] || document.category} · {document.date}</p></div></div>{safeUrl(document.fileUrl) ? <a href={document.fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex gap-2 items-center text-primary-700 text-sm font-semibold py-2 shrink-0">Buka<ArrowUpRight size={17} /><span className="sr-only"> {document.title}, tab baru</span></a> : <span className="text-xs text-ink-muted">Tautan tidak valid</span>}</article>)}
-      {!filtered.length && <div className="p-10 text-center"><FileText size={30} className="mx-auto text-ink-muted mb-3" /><h2 className="text-sm font-semibold">{query ? 'Dokumen tidak ditemukan' : 'Belum ada dokumen'}</h2><p className="text-sm text-ink-muted mt-2">{query ? 'Coba judul atau kategori lain.' : 'Tambahkan tautan dokumen yang sudah tersedia.'}</p></div>}
+      {!filtered.length && !loadFailed && <div className="p-10 text-center">
+        <FileText size={30} className="mx-auto text-ink-muted mb-3" aria-hidden="true" />
+        <h2 className="text-sm font-semibold">{query || category !== 'ALL' ? 'Dokumen tidak ditemukan' : 'Belum ada dokumen'}</h2>
+        {(query || category !== 'ALL') && <p className="text-sm text-ink-muted mt-2">Coba judul atau kategori lain.</p>}
+      </div>}
     </div>
-    <ModalDialog open={open} onClose={() => { if (!saving) setOpen(false); }} label="Tambah dokumen" className="w-[min(30rem,calc(100vw-2rem))]">
+    {canCreate && <ModalDialog open={open} onClose={() => { if (!saving) setOpen(false); }} label="Tambah dokumen" className="w-[min(30rem,calc(100vw-2rem))]">
       <div className="p-6"><div className="flex items-center justify-between mb-5"><h2 className="text-lg font-semibold">Tambah dokumen</h2><button aria-label="Tutup formulir" disabled={saving} onClick={() => setOpen(false)} className="icon-button"><X size={20} /></button></div>
         <form onSubmit={save} className="space-y-4">
           {error && <p role="alert" className="text-sm text-red-800 bg-red-50 rounded-xl p-3">{error}</p>}
@@ -53,6 +60,6 @@ export const DocumentsManager: React.FC<{ initialDocuments?: DocumentRecord[]; l
           <button disabled={saving} className="w-full py-3 bg-primary-600 text-white font-semibold text-sm rounded-xl disabled:opacity-60">{saving ? 'Menyimpan…' : 'Simpan dokumen'}</button>
         </form>
       </div>
-    </ModalDialog>
+    </ModalDialog>}
   </section>;
 };

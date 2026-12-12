@@ -11,5 +11,5 @@ const workspace = getWorkspaceNavigation(user.role);
 const counts = await getDashboardCounts(workspace.items);
 ---
 <AdminLayout title={`${workspace.title} - WargaHub`} currentPath="/admin">
-  <AdminDashboardView role={user.role} name={user.fullName} counts={counts} />
+  <AdminDashboardView role={user.role} name={user.fullName} counts={counts} workspace={workspace} />
 </AdminLayout>

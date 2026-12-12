@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Headphones,
   Calendar,
-  Download,
   Car,
   Bike,
   Users,
@@ -47,7 +46,8 @@ import {
 } from 'lucide-react';
 import { formatRupiah, formatRupiahShort } from '../../lib/format';
 import { financeDate, paymentMethodLabel } from '../../lib/billing-data';
-import { financeMonth, financeMonthPattern } from '../../lib/cash-data';
+import { financeMonth } from '../../lib/cash-data';
+import { financeWhatsAppLink, financeWhatsAppNumber } from '../../lib/finance-whatsapp';
 import type { UserSession } from '../../types/auth';
 import { ReceiptModal } from '../shared/ReceiptModal';
 import { WargaAIChatWidget } from '../shared/WargaAIChatWidget';
@@ -62,20 +62,14 @@ import { hasWorkspace } from '../../lib/dashboard-workspace';
 import { complaintIsOpen, complaintStatusLabel } from '../../lib/complaint-status';
 import { reservationLabels } from '../../lib/reservation';
 import type { AnnouncementItem } from '../../services/announcement.service';
+import type { ResidentDocument } from '../../services/document.service';
 import type { ResidentOverview, ResidentInvoice } from '../../services/resident-overview.service';
-
-/**
- * TASTE-SKILL V2 DESIGN STANDARD
- * Reading this as: Resident Portal & Public Mobile for Warga Komplek & Pengurus RT/RW,
- * with a clean, warm, high-trust, and accessible residential vernacular language,
- * leaning toward tactile utilities + Swiss typographic grid + responsive micro-interactions
- * (VARIANCE: 6, MOTION: 4, DENSITY: 4).
- */
 
 interface ResidentPortalViewProps {
   initialUser?: UserSession;
   initialAnnouncements?: AnnouncementItem[];
   initialOverview?: ResidentOverview;
+  initialDocuments?: ResidentDocument[] | null;
   initialSearch?: string;
   announcementUnavailable?: boolean;
 }
@@ -84,13 +78,12 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
   initialUser,
   initialAnnouncements = [],
   initialOverview,
+  initialDocuments = [],
   initialSearch,
   announcementUnavailable = false,
 }) => {
-  const { activeTab, setActiveTab, rumahSubTab, setRumahSubTab, infoSubTab, setInfoSubTab, navigateTo } = useResidentNavigation(initialSearch);
-  const [selectedMonth, setSelectedMonth] = useState('');
-  const requestedDuesMonth=new URLSearchParams(initialSearch || '').get('month') || '';
-  const duesMonth=financeMonthPattern.test(requestedDuesMonth)?requestedDuesMonth:'';
+  const { activeTab, setActiveTab, rumahSubTab, setRumahSubTab, infoSubTab, setInfoSubTab, navigateTo,
+    month:duesMonth, invoice:selectedInvoice } = useResidentNavigation(initialSearch);
 
   // Modals state
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -106,6 +99,7 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [complaintSubmitting, setComplaintSubmitting] = useState(false);
   const [vehicleSubmitting, setVehicleSubmitting] = useState(false);
+  const [logoutSubmitting, setLogoutSubmitting] = useState(false);
 
   // Current resident user session
   const currentUser = initialUser;
@@ -313,12 +307,37 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
 
   // 12 Months Billing Record
   const monthsBilling = overview?.invoices || [];
-  const currentSelectedMonthData: ResidentInvoice = (selectedMonth ? monthsBilling.find(invoice=>invoice.code===selectedMonth) :
-    duesMonth ? monthsBilling.find(invoice=>invoice.monthKey===duesMonth) : monthsBilling[0]) || {
+  const byInvoice = selectedInvoice ? monthsBilling.find(invoice=>invoice.id===selectedInvoice && (!duesMonth || invoice.monthKey===duesMonth)) : undefined;
+  const currentSelectedMonthData: ResidentInvoice = byInvoice || (duesMonth ? monthsBilling.find(invoice=>invoice.monthKey===duesMonth) : monthsBilling[0]) || {
     id: '', code: '', shortLabel: '-', name: duesMonth?financeMonth(duesMonth):'Belum ada tagihan', status: 'upcoming', paidAt: null, inv: '-', billingPeriodId: '', amount: 0, remaining: 0, dueDate: '-', method: '-', reference: '-',
   };
   const propertyId = overview?.property?.id || currentUser?.propertyId;
+  const securityNumber = financeWhatsAppNumber(securityPhone);
+  const headNumber = financeWhatsAppNumber(rwHeadPhone);
+  const emergencyLink = securityNumber
+    ? financeWhatsAppLink('Halo petugas keamanan, mohon bantuan darurat di rumah saya.',securityPhone) : null;
   const requirePropertyId = () => { if (!propertyId) throw new Error('Akun belum terhubung ke rumah. Hubungi pengurus.'); return propertyId; };
+
+  function openWasteRequest() {
+    setCompCategory('KEBERSIHAN');
+    setCompTitle('Permintaan angkut sampah khusus');
+    setCompDesc('');
+    setCompLocation('');
+    setShowComplaintModal(true);
+  }
+
+  async function logout() {
+    if (logoutSubmitting) return;
+    setLogoutSubmitting(true);
+    try {
+      await apiFetch('/api/auth/logout',{method:'POST'});
+    } catch {
+      setLogoutSubmitting(false);
+      return;
+    }
+    try { localStorage.removeItem('wargahub_user'); } catch {}
+    window.location.assign('/');
+  }
 
   const applyOverview = (data: ResidentOverview) => {
     setOverview(data); setOccupants(data.occupants); setVehicles(data.vehicles);
@@ -765,7 +784,8 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                       <button
                         key={m.code}
                         type="button"
-                        onClick={() => setSelectedMonth(m.code)}
+                        aria-pressed={isCurrent}
+                        onClick={() => navigateTo('iuran',{month:m.monthKey || '',invoice:m.id})}
                         className={`p-2.5 rounded-xl text-center flex flex-col items-center justify-between border transition-all active:scale-95 ${
                           isCurrent
                             ? 'bg-surface border-primary-600 ring-2 ring-primary-600/20 shadow-xs'
@@ -1179,18 +1199,11 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                   <div className="p-4 rounded-2xl bg-canvas border border-border space-y-2 text-xs">
                     <h4 className="font-bold text-ink">Permintaan Angkut Khusus (Puing / Dahan Pohon)</h4>
                     <p className="text-ink-muted text-[11px]">
-                      Untuk volume sampah besar dari pemangkasan pohon atau sisa renovasi, hubungi Koordinator Kebersihan
-                      komplek terlebih dahulu.
+                      Ajukan kebutuhan pengangkutan dahan pohon atau puing kepada pengurus melalui layanan aduan.
                     </p>
-                    <a
-                      href={`https://wa.me/6281277778888?text=Halo%20Koordinator%20Kebersihan,%20saya%20warga%20${currentUser?.propertyCode || 'A-17'}%20ingin%20request%20angkut%20sampah%20khusus`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-surface rounded-xl font-bold shadow-xs text-xs mt-1 active:scale-[0.98] transition-all"
-                    >
-                      <PhoneCall className="w-3.5 h-3.5" />
-                      <span>Chat WhatsApp Koordinator Kebersihan</span>
-                    </a>
+                    {propertyId && <button type="button" onClick={openWasteRequest} className="btn-secondary inline-flex min-h-11 items-center">
+                      Siapkan permintaan
+                    </button>}
                   </div>
                 </div>
               )}
@@ -1267,24 +1280,24 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                         {activeGuardName || 'Pa Adri Harry'}
                       </strong>.
                     </p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {securityNumber ? <div className="flex flex-wrap items-center gap-2 pt-1">
                       <a
-                        href={`tel:${securityPhone.replace(/[^0-9]/g, '')}`}
+                        href={`tel:+${securityNumber}`}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-surface rounded-xl font-bold shadow-xs text-xs active:scale-[0.98] transition-all"
                       >
                         <PhoneCall className="w-3.5 h-3.5" />
                         <span>Telepon {activeGuardName || 'Satpam'} ({securityPhone})</span>
                       </a>
-                      <a
-                        href={`https://wa.me/62${securityPhone.replace(/^0/, '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`[DARURAT / SOS WARGA] Halo ${activeGuardName || 'Pak Satpam'}, mohon bantuan darurat di rumah saya.`)}`}
+                      {emergencyLink && <a
+                        href={emergencyLink}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-surface rounded-xl font-bold shadow-xs text-xs active:scale-[0.98] transition-all"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>WhatsApp Darurat</span>
-                      </a>
-                    </div>
+                      </a>}
+                    </div> : <p className="text-rose-900">Nomor pos belum tersedia. Datangi pos jaga untuk meminta bantuan.</p>}
                   </div>
                 </div>
               )}
@@ -1695,14 +1708,14 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                       <p className="font-bold text-ink">{rwHeadName}</p>
                       <span className="text-[10px] text-ink-muted font-mono">{rwHeadPhone}</span>
                     </div>
-                    <a
-                      href={`https://wa.me/${rwHeadPhone.replace(/[^0-9]/g, '')}`}
+                    {headNumber && <a
+                      href={`https://wa.me/${headNumber}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-surface rounded-xl font-bold text-[10px] shadow-2xs active:scale-95 transition-all"
                     >
                       WhatsApp
-                    </a>
+                    </a>}
                   </div>
 
                   <div className="p-3 bg-canvas rounded-xl flex items-center justify-between border border-border/70">
@@ -1711,28 +1724,22 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                       <p className="font-bold text-ink">Regu Jaga Satpam Utama</p>
                       <span className="text-[10px] text-ink-muted font-mono">{securityPhone}</span>
                     </div>
-                    <a
-                      href={`tel:${securityPhone.replace(/[^0-9]/g, '')}`}
+                    {securityNumber && <a
+                      href={`tel:+${securityNumber}`}
                       className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-surface rounded-xl font-bold text-[10px] shadow-2xs active:scale-95 transition-all"
                     >
                       Telepon
-                    </a>
+                    </a>}
                   </div>
 
-                  <div className="p-3 bg-canvas rounded-xl flex items-center justify-between border border-border/70">
+                  <div className="p-3 bg-canvas rounded-xl flex items-center justify-between gap-2 border border-border/70">
                     <div>
-                      <span className="text-[10px] text-ink-muted font-bold block">Koordinator Kebersihan & Viar Tossa</span>
-                      <p className="font-bold text-ink">Bpk. Sugeng (Tim TPS3R)</p>
-                      <span className="text-[10px] text-teal-700 font-bold">{wasteOrgDays}</span>
+                      <span className="text-xs font-semibold text-ink">Layanan kebersihan</span>
+                      <p className="text-xs text-ink-muted">Permintaan pengangkutan atau aduan lingkungan</p>
                     </div>
-                    <a
-                      href="https://wa.me/6281277778888"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-surface rounded-xl font-bold text-[10px] shadow-2xs active:scale-95 transition-all"
-                    >
-                      WhatsApp
-                    </a>
+                    <button type="button" onClick={()=>navigateTo('info',{info:'complaints'})} className="btn-secondary min-h-11">
+                      Buka aduan
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1744,81 +1751,47 @@ const ResidentPortalInner: React.FC<ResidentPortalViewProps> = ({
                     <FileText className="w-4 h-4 text-primary-600" />
                     Arsip & Dokumen Resmi Lingkungan
                   </h4>
-                  <span className="text-[10px] text-primary-800 font-bold">3 Dokumen</span>
+                  {initialDocuments?.length ? <span className="text-xs font-semibold text-primary-800">{initialDocuments.length} dokumen</span> : null}
                 </div>
 
-                <div className="space-y-2">
-                  {[
-                    { title: 'Tata Tertib Komplek & Parkir Warga 2026', size: '1.2 MB', cat: 'TATA TERTIB' },
-                    { title: 'Surat Edaran Jadwal Ronda & Iuran IPL', size: '450 KB', cat: 'SURAT EDARAN' },
-                    { title: 'Laporan Keuangan Kas Semester 1 2026', size: '3.4 MB', cat: 'LAPORAN' },
-                  ].map((doc, idx) => (
-                    <div key={idx} className="p-3 bg-canvas rounded-xl flex items-center justify-between gap-2 border border-border/70">
-                      <div>
-                        <p className="text-xs font-bold text-ink">{doc.title}</p>
-                        <span className="text-[10px] text-ink-muted">
-                          {doc.cat} • {doc.size}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const content = `DOKUMEN RESMI WARGAHUB\n=======================\nJudul: ${doc.title}\nKategori: ${doc.cat}\nUkuran: ${doc.size}\n\nDokumen resmi terverifikasi untuk warga ${communityName}.`;
-                          const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-                          const url = URL.createObjectURL(blob);
-                          const a = document.createElement('a');
-                          a.href = url;
-                          a.download = `${doc.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.txt`;
-                          document.body.appendChild(a);
-                          a.click();
-                          document.body.removeChild(a);
-                          URL.revokeObjectURL(url);
-                        }}
-                        className="p-2 bg-surface hover:bg-primary-50 text-primary-700 rounded-xl border border-border active:scale-95 transition-all shadow-2xs"
-                        title="Unduh Dokumen"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                {initialDocuments?.length ? <ul className="space-y-2">
+                  {initialDocuments.map(doc => <li key={doc.id}>
+                    <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer"
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-canvas p-3 hover:border-primary-300 hover:bg-primary-50">
+                      <span className="min-w-0">
+                        <span className="block wrap-break-word text-sm font-semibold text-ink">{doc.title}</span>
+                        <span className="text-xs text-ink-muted">{doc.category.replaceAll('_',' ')}{doc.fileSize && doc.fileSize!=='-'?' · '+doc.fileSize:''}</span>
+                      </span>
+                      <ExternalLink className="size-4 shrink-0 text-primary-700" aria-hidden="true" />
+                    </a>
+                  </li>)}
+                </ul> : <p className="text-sm text-ink-muted">{initialDocuments === null ?
+                  'Arsip dokumen belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.' : 'Belum ada dokumen untuk akun ini.'}</p>}
               </div>
 
               {/* Tautan Cepat & Logout */}
               <div className="space-y-2">
-                {isAdminUser && (
-                  <a
-                    href="/admin"
-                    className="w-full py-2.5 px-4 bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-900 font-bold text-xs rounded-xl flex items-center justify-between transition-all active:scale-[0.98]"
-                  >
-                    <span>Buka Dashboard Pengurus Komplek</span>
-                    <ChevronRight className="w-4 h-4 text-primary-700" />
-                  </a>
-                )}
                 <a
                   href="/rekap-iuran"
-                  className="w-full py-2.5 px-4 bg-surface hover:bg-canvas border border-border text-ink font-bold text-xs rounded-xl flex items-center justify-between transition-all active:scale-[0.98]"
+                  className="w-full py-2.5 px-4 bg-surface hover:bg-canvas border border-border text-ink font-bold text-xs rounded-xl flex items-center justify-between transition-all active:scale-[0.98] sm:hidden"
                 >
                   <span>Rekapitulasi Iuran Warga (Bulan Aktif)</span>
                   <ChevronRight className="w-4 h-4 text-ink-muted" />
                 </a>
                 <a
                   href="/transparency"
-                  className="w-full py-2.5 px-4 bg-surface hover:bg-canvas border border-border text-ink font-bold text-xs rounded-xl flex items-center justify-between transition-all active:scale-[0.98]"
+                  className="w-full py-2.5 px-4 bg-surface hover:bg-canvas border border-border text-ink font-bold text-xs rounded-xl flex items-center justify-between transition-all active:scale-[0.98] sm:hidden"
                 >
                   <span>Laporan Transparansi Kas Paguyuban</span>
                   <ChevronRight className="w-4 h-4 text-ink-muted" />
                 </a>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await apiFetch('/api/auth/logout', { method: 'POST' });
-                    localStorage.removeItem('wargahub_user');
-                    window.location.href = '/';
-                  }}
-                  className="w-full py-2.5 px-4 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs rounded-xl flex items-center justify-between transition-all active:scale-[0.98] mt-2"
+                  disabled={logoutSubmitting}
+                  onClick={()=>void logout()}
+                  className="w-full min-h-11 py-2.5 px-4 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs rounded-xl flex items-center justify-between transition-all active:scale-[0.98] mt-2 disabled:opacity-60"
                 >
-                  <span>Keluar dari Akun (Logout)</span>
+                  <span>{logoutSubmitting?'Sedang keluar…':'Keluar akun'}</span>
                   <ChevronRight className="w-4 h-4 text-rose-600" />
                 </button>
               </div>

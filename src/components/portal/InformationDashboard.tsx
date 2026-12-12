@@ -34,10 +34,6 @@ export function InformationDashboard({ name, role, news }: { name: string; role:
         <p className="mt-1 whitespace-pre-line wrap-break-word text-sm text-ink-muted">{item.content}</p>
       </li>)}</ul> : <p className="text-sm text-ink-muted">{news === null ? 'Pengumuman belum bisa dimuat.' : 'Belum ada pengumuman untuk akun ini.'}</p>}
     </section>
-    <nav className="workspace-shortcuts" aria-label="Informasi publik">
-      <a href="/transparency">Transparansi kas <ArrowUpRight size={15} aria-hidden="true" /></a>
-      <a href="/rekap-iuran">Rekap iuran <ArrowUpRight size={15} aria-hidden="true" /></a>
-    </nav>
     <button type="button" className="workspace-text-link justify-self-start" disabled={busy} onClick={() => void logout()}>
       <LogOut size={17} aria-hidden="true" />{busy ? 'Sedang keluar…' : 'Keluar akun'}
     </button>

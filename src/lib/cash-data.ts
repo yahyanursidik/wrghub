@@ -1,4 +1,5 @@
 import { billingMonthLabel, jakartaDate } from './billing-data';
+import type { ExpenseNature, ExpensePurpose, ReportedExpenseNature } from './expense-classification';
 
 export const EXPENSE_TABS = ['expenses_list', 'recurring_expenses', 'social_aid', 'fasum_projects'] as const;
 export const LEDGER_TABS = ['ledger_list', 'accounts_manage', 'bank_reconciliation', 'financial_reports'] as const;
@@ -47,11 +48,14 @@ export interface ExpenseDetails {
   projectId?: string;
   recurringId?: string;
   recurringMonth?: string;
+  expenseNature?: ExpenseNature;
+  expensePurpose?: ExpensePurpose;
 }
 export interface ExpenseRow {
   id: string; title: string; description: string | null; amount: number; expenseDate: string;
   categoryId: string | null; categoryName: string | null; accountId: string | null; accountName: string | null;
   status: string; hasProof: boolean; journalCount: number; journalMatches: boolean; payrollLinked?: boolean; details: ExpenseDetails;
+  expenseNature: ReportedExpenseNature; expensePurpose: ExpensePurpose;
 }
 export interface FacilityProject {
   id: string; projectName: string; projectType: ProjectType; budgetAmount: number; actualSpent: number;
@@ -60,10 +64,12 @@ export interface FacilityProject {
 export interface RecurringExpenseConfigItem {
   id: string; title: string; amount: number; categoryId: string; categoryName?: string; accountId: string; executionDay: number;
   frequency?: 'MONTHLY' | 'SPECIFIC_MONTH' | 'YEARLY'; executionMonth?: number; vendor?: string; description?: string; isActive: boolean;
+  expensePurpose?: ExpensePurpose;
 }
 export interface RecurringPreviewRow {
   id: string; itemId: string; title: string; amount: number; accountName: string; date: string;
   state: 'READY' | 'BOOKED' | 'NOT_DUE' | 'UNAVAILABLE'; expenseId?: string;
+  expensePurpose: ExpensePurpose;
 }
 
 export const ledgerSources: Record<string, string> = {

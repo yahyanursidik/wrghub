@@ -2,7 +2,8 @@
 import PublicLayout from '../../../layouts/PublicLayout.astro';
 import { TransparencyView } from '../../../components/transparency/TransparencyView';
 import { billingMonthKey, financeCsv } from '../../../lib/billing-data';
-import { PUBLIC_CSV_LIMIT, publicCashCategories, publicReportFilters, publicReportPeriod } from '../../../lib/transparency-data';
+import { expensePurposes } from '../../../lib/expense-classification';
+import { PUBLIC_CSV_LIMIT, publicCashCategories, publicExpenseNatureLabels, publicReportFilters, publicReportPeriod } from '../../../lib/transparency-data';
 import { getPublicJournalExport, getPublicMonthlyReport } from '../../../services/transparency.service';
 
 const query = Astro.url.searchParams;
@@ -12,8 +13,9 @@ if (filters.tab==='public_ledger' && query.get('download')==='csv') {
   const journal=await getPublicJournalExport(period,filters).catch(()=>null);
   if(!journal) return new Response('Jurnal publik belum dapat dimuat.',{status:503});
   if(journal.total>PUBLIC_CSV_LIMIT) return new Response('Persempit filter sebelum mengunduh.',{status:422});
-   return new Response(financeCsv([['Tanggal','Nomor jurnal publik','Uraian','Kategori','Arah','Nominal (Rp)','Saldo menurut buku kas (Rp)'],
-    ...journal.rows.map(row=>[row.date,row.reference,row.label,publicCashCategories[row.category],row.direction==='IN'?'Masuk':'Keluar',row.amount,row.balance])]),
+  return new Response(financeCsv([['Tanggal','Nomor jurnal publik','Uraian','Kategori','Arah','Nominal (Rp)','Saldo menurut buku kas (Rp)','Jenis pengeluaran','Pos pengeluaran'],
+    ...journal.rows.map(row=>[row.date,row.reference,row.label,publicCashCategories[row.category],row.direction==='IN'?'Masuk':'Keluar',row.amount,row.balance,
+      row.expense?publicExpenseNatureLabels[row.expense.expenseNature]:'',row.expense?expensePurposes[row.expense.expensePurpose]:''])]),
     {headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="jurnal-warga-'+billingMonthKey(period.year,period.month)+'.csv"',
       'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
 }

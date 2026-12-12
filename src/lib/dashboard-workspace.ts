@@ -1,5 +1,5 @@
 import type { UserRole } from '../types/auth';
-import { navigationForRole } from './navigation';
+import { navigationForRole, navigationPath } from './navigation';
 
 export const workspaceRoles = ['SUPER_ADMIN', 'CHAIRMAN', 'TREASURER', 'SECRETARY', 'RESIDENT_ADMIN', 'SECURITY', 'MAINTENANCE', 'AUDITOR'] as const satisfies readonly UserRole[];
 export type WorkspaceRole = typeof workspaceRoles[number];
@@ -15,7 +15,7 @@ export const workItems = {
   announcements: { label: 'Pengumuman terbit', href: '/admin/announcements?tab=announcements', tone: 'blue' },
   documents: { label: 'Dokumen tersimpan', href: '/admin/documents', tone: 'blue' },
   audit: { label: 'Aktivitas tercatat terbaru', href: '/admin/audit', tone: 'blue' },
-   cash: { label: 'Saldo buku kas utama', href: '/admin/ledger?tab=accounts_manage', tone: 'mint' },
+  cash: { label: 'Saldo buku kas utama', href: '/admin/ledger?tab=accounts_manage', tone: 'mint' },
   billing: { label: 'Tagihan belum lunas', href: '/admin/billing?tab=invoices', tone: 'amber' },
 } as const;
 export type WorkKey = keyof typeof workItems;
@@ -34,16 +34,24 @@ export const workspaces: Record<WorkspaceRole, Workspace> = {
 
 export function getWorkspaceNavigation(role: WorkspaceRole) {
   const groups = navigationForRole(role);
-  const allowed = new Set(groups.flatMap(group => group.items.map(item => item.href)));
+  const links = new Set(groups.flatMap(group => group.items.map(item => item.href)));
+  const canOpen = (href: string) => links.has(navigationPath(href));
   const workspace = workspaces[role];
+  const shortcuts = workspace.shortcuts.filter(item => canOpen(item.href));
+  if (canOpen('/admin/expenses')) {
+    shortcuts.push({ label: 'Laporan warga', href: '/transparency' });
+    if (!shortcuts.some(item => item.href === '/admin/expenses')) {
+      shortcuts.push({ label: 'Pengeluaran', href: '/admin/expenses' });
+    }
+  }
   return {
     title: workspace.title, groups,
-    items: workspace.items.filter(key => allowed.has(workItems[key].href.split('?')[0])),
-    shortcuts: workspace.shortcuts.filter(item => allowed.has(item.href.split('?')[0])),
+    items: workspace.items.filter(key => canOpen(workItems[key].href)),
+    shortcuts,
   };
 }
 
 export function getNotificationItems(role: WorkspaceRole): WorkKey[] {
   const allowed = new Set(navigationForRole(role).flatMap(group => group.items.map(item => item.href)));
-  return (['payments', 'complaints', 'bookings', 'maintenance'] as const).filter(key => allowed.has(workItems[key].href.split('?')[0]));
+  return (['payments', 'complaints', 'bookings', 'maintenance'] as const).filter(key => allowed.has(navigationPath(workItems[key].href)));
 }

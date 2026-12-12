@@ -95,7 +95,9 @@ export const AdminSidebar: React.FC<Props> = ({ currentPath = '/admin', currentU
               onClick={() => setOpenGroups(previous => expanded ? previous.filter(label => label !== group.label) : [...previous, group.label])}>
               <span>{group.label}</span><ChevronDown size={16} className={expanded ? 'rotate-180' : ''} />
             </button>}
-            {(compact || expanded) && <div id={`${mobile ? 'mobile' : 'desktop'}-group-${group.label}`} className="space-y-1 mt-1">{group.items.map(link)}</div>}
+            <div id={`${mobile ? 'mobile' : 'desktop'}-group-${group.label}`} hidden={!compact && !expanded} className="space-y-1 mt-1">
+              {(compact || expanded) && group.items.map(link)}
+            </div>
           </div>;
         })}
         {resident && <p className="p-3 text-sm text-ink-muted">Tagihan dan layanan rumah Anda tersedia di portal warga.</p>}
@@ -111,7 +113,7 @@ export const AdminSidebar: React.FC<Props> = ({ currentPath = '/admin', currentU
   return <>
     <aside data-ready={ready} className={`admin-sidebar ${collapsed ? 'is-collapsed' : ''}`}>{contents(collapsed)}</aside>
     <ModalDialog open={mobileOpen} onClose={() => setMobileOpen(false)} label="Navigasi pengurus" className="navigation-drawer">
-      <div className="flex flex-col h-full">{contents(false, true)}</div>
+      {mobileOpen && <div className="flex flex-col h-full">{contents(false, true)}</div>}
     </ModalDialog>
   </>;
 };

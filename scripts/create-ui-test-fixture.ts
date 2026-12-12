@@ -23,6 +23,7 @@ try {
     INSERT INTO expense_categories (id,community_id,name,code) VALUES ('cat-pemeliharaan','comm-01','Pemeliharaan','PEMELIHARAAN');
     INSERT INTO expenses (id,community_id,category_id,account_id,title,amount,expense_date,status) VALUES ('expense-test','comm-01','cat-pemeliharaan','acc-main','Perbaikan lampu uji',50000,'2026-10-12','APPROVED');
     INSERT INTO ledger_entries (id,account_id,entry_date,direction,amount,source_type,source_id,description) VALUES ('expense-ledger-test','acc-main','2026-10-12','OUT',50000,'EXPENSE','expense-test','Perbaikan lampu uji');
+    INSERT INTO settings (id,key,value) VALUES ('expense-details-test','cash-expense:expense-test','{"expenseNature":"ROUTINE","expensePurpose":"POST_ELECTRICITY","vendor":"PRIVATE-EXPENSE-FIXTURE"}');
     INSERT INTO facilities (id,community_id,code,name,category,location,condition) VALUES ('fac-test','comm-01','TEST-FAC','Balai uji','FASUM','Area uji','GOOD');
     INSERT INTO maintenance_requests (id,facility_id,title,description,status) VALUES ('repair-test','fac-test','Perawatan uji','Fixture perawatan','PLANNED');
     INSERT INTO billing_periods (id,community_id,year,month,name,due_date,status) VALUES ('period-test','comm-01',2026,10,'Oktober 2026','2026-10-31','OPEN');

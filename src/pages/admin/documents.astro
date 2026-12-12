@@ -2,10 +2,15 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { DocumentsManager } from '../../components/admin/DocumentsManager';
 import { getDocuments } from '../../services/document.service';
+import { allowedApiRoles } from '../../lib/access-policy';
+import type { UserSession } from '../../types/auth';
+
+const user = await Astro.session?.get('wargahub_user') as UserSession | undefined;
+const canCreate = user ? allowedApiRoles('/api/documents/create', 'POST')?.includes(user.role) ?? false : false;
 let loadFailed = false;
 const documents = await getDocuments().catch(() => { loadFailed = true; return []; });
 ---
 
 <AdminLayout title="Arsip Dokumen - WargaHub" currentPath="/admin/documents">
-  <DocumentsManager initialDocuments={documents} loadFailed={loadFailed} client:load />
+  <DocumentsManager initialDocuments={documents} loadFailed={loadFailed} canCreate={canCreate} client:load />
 </AdminLayout>

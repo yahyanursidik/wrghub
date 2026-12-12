@@ -44,6 +44,11 @@ for (const [name, [role, heading, shortcut]] of Object.entries(staffRoles)) {
   assert.ok(page.text.includes(`href="${shortcut}"`), `${role} missing ${shortcut}`);
   assert.equal((await request(shortcut, result.cookie)).status, 200, `${role} cannot open ${shortcut}`);
 }
+for (const [name, canCreate] of [['admin', true], ['secretary', true], ['auditor', false]]) {
+  const documents = await request('/admin/documents', staff[name]);
+  assert.equal(documents.status, 200, name);
+  assert.equal(documents.text.includes('>Tambah dokumen</button>'), canCreate, name);
+}
 for (const [name, role] of Object.entries(residentRoles)) {
   const result = await login(name);
   residents[name] = result.cookie;

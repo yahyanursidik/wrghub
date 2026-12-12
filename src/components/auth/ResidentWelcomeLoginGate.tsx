@@ -51,7 +51,7 @@ export const ResidentWelcomeLoginGate: React.FC<{resumePath?:string}> = ({resume
 
       setSuccessMsg(data.data?.message || 'Berhasil masuk. Membuka portal warga…');
       if (typeof window !== 'undefined' && data.data?.user) {
-        localStorage.setItem('wargahub_user', JSON.stringify(data.data.user));
+        try { localStorage.setItem('wargahub_user', JSON.stringify(data.data.user)); } catch {}
         window.dispatchEvent(new CustomEvent('wargahub_user_changed', { detail: data.data.user }));
       }
       setTimeout(() => {

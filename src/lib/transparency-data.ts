@@ -1,5 +1,6 @@
 import { billingMonthKey } from './billing-data';
 import { currentFinanceMonth, financeMonthPattern, type CashPeriodSummary } from './cash-data';
+import { expenseNatureLabel, expenseNatures, type classifyExpense } from './expense-classification';
 
 export const transparencyTabs = ['cashflow_summary','public_ledger','dues_breakdown','citizen_confirm','audit_faq'] as const;
 export type TransparencySubTab = typeof transparencyTabs[number];
@@ -13,16 +14,27 @@ export const PUBLIC_JOURNAL_PAGE_SIZE = 20;
 export const PUBLIC_CSV_LIMIT = 10_000;
 export interface PublicReportPeriod {year:number;month:number}
 export interface PublicReportFilters {tab:TransparencySubTab;direction:''|'IN'|'OUT';category:PublicCashCategory|'';scope:''|'expenses';page:number}
-export interface PublicJournalEntry {reference:string;date:string;direction:'IN'|'OUT';category:PublicCashCategory;label:string;amount:number;balance:number}
-export interface PublicDuesMonth {month:number;billed:number;paid:number;billedAmount:number;received:number;remaining:number}
+export type PublicExpenseClassification = ReturnType<typeof classifyExpense>;
+export const publicExpenseNatureLabels = { ...expenseNatures, UNCLASSIFIED:expenseNatureLabel('UNCLASSIFIED') };
+export interface PublicJournalEntry {reference:string;date:string;direction:'IN'|'OUT';category:PublicCashCategory;label:string;amount:number;balance:number;expense:PublicExpenseClassification|null}
+export interface PublicDuesMonth {
+  month:number;billed:number;paid:number;partial:number;unpaid:number;billedAmount:number;received:number;remaining:number;
+}
+export interface PublicDuesArrears {
+  asOf:string;homes:number;remaining:number;hasUndatedPayments:boolean;
+  byMonths:{months:number;homes:number;remaining:number}[];
+}
 export interface PublicExpenseReport {
   month:string;total:number;net:number;
-  recent:{reference:string;date:string;category:PublicCashCategory;amount:number;reversal:boolean}[];
+  byNature:Record<PublicExpenseClassification['expenseNature'],number>;
+  byPurpose:Record<PublicExpenseClassification['expensePurpose'],number>;
+  recent:{reference:string;date:string;category:PublicCashCategory;amount:number;reversal:boolean;expense:PublicExpenseClassification}[];
 }
 export interface PublicTransparencyData {
   period:PublicReportPeriod;periodLabel:string;currentMonth:string;previousMonth:string|null;nextMonth:string|null;
   communityName:string;bank:{name:string;number:string;holder:string}|null;
-  cash:CashPeriodSummary;cashReconciled:boolean;duesCash:number;loanCashIn:number;loanCashOut:number;homes:number;dues:PublicDuesMonth[];
+  cash:CashPeriodSummary|null;cashReconciled:boolean;duesCash:number;loanCashIn:number;loanCashOut:number;homes:number;dues:PublicDuesMonth[];
+  duesArrears:PublicDuesArrears|null;
   outgoing:{category:PublicCashCategory;amount:number}[];journal:{rows:PublicJournalEntry[];total:number;page:number};expenses:PublicExpenseReport|null;
   shareUrl:string;qrCode:string;
   duty:{handover:string;current:number;upcoming:{date:string;turn:number}[]}|null;
@@ -55,4 +67,11 @@ export function publicReportPath(period:PublicReportPeriod|string,tab:Transparen
   const search=new URLSearchParams(tab==='cashflow_summary'?undefined:{tab});
   for(const [key,value] of Object.entries(params)) if(value!==undefined && value!==null && value!=='') search.set(key,String(value));
   return '/transparency/'+month.replace('-','/')+(search.size?'?'+search:'');
+}
+
+export function publicReportLocation(params:URLSearchParams,period=publicReportPeriod(params.get('year'),params.get('month'),params.get('period'))) {
+  const filters=publicReportFilters(params);
+  return publicReportPath(period,filters.tab,filters.tab==='public_ledger'?{
+    ...publicJournalParams(filters),page:filters.page>1?filters.page:undefined,download:params.get('download')==='csv'?'csv':undefined,
+  }:{});
 }

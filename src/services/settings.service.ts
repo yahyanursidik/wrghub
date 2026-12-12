@@ -37,16 +37,18 @@ export const DEFAULT_COMMUNITY_PROFILE: CommunityProfileSettings = {
  * Mengambil profil pengaturan komplek terpadu dari database Neon
  * Menggabungkan tabel settings ('community_profile') dan akun kas utama di tabel accounts.
  */
-export async function getCommunityProfile(): Promise<CommunityProfileSettings> {
+export async function getCommunityProfile({includeTariff=true,includeAccounts=true}={}): Promise<CommunityProfileSettings> {
   const profile: CommunityProfileSettings = {...DEFAULT_COMMUNITY_PROFILE,bankName:'',bankAccount:'',accountHolder:'',qrisNmid:'',balance:undefined};
   const [[settings],accounts,tariff] = await Promise.all([
-    query<{value:string}>("SELECT value FROM settings WHERE key='community_profile' LIMIT 1"),getAccounts(),getBillingTariff(),
+    query<{value:string}>("SELECT value FROM settings WHERE key='community_profile' LIMIT 1"),
+    includeAccounts?getAccounts():[],
+    includeTariff?getBillingTariff():null,
   ]);
   const saved = settings ? JSON.parse(settings.value) as Partial<CommunityProfileSettings> | null : null;
   for (const key of ['communityName','rtRw','address','securityPhone','rwHeadPhone'] as const) {
     if (saved && typeof saved[key] === 'string' && saved[key]) profile[key] = saved[key];
   }
-  profile.monthlyRate = tariff.total;
+  if (tariff) profile.monthlyRate = tariff.total;
   const bank = selectReceivingBank(accounts);
   if (bank?.accountNumber) {
     profile.bankName = bank.bankName || bank.name;

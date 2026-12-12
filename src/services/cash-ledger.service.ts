@@ -134,12 +134,23 @@ export async function getCashMonthlySummaries(endMonth:string,range:number,run:Q
 type SavedReconciliation = NonNullable<CashReconciliation['saved']>;
 const reconKey = (accountId:string,month:string) => 'cash-recon:'+createHash('sha256').update(`${accountId}|${month}`).digest('hex');
 
+export async function areOperatingAccountsReconciled(month:string,run:Query=query) {
+  const accounts = await run<{id:string}>('SELECT id FROM accounts WHERE is_active=true AND type<>?',[RESERVE_ACCOUNT]);
+  if (!accounts.length) return false;
+  const keys = accounts.map(account=>reconKey(account.id,month));
+  const [saved] = await run<{count:number|string}>(
+    'SELECT COUNT(*) AS count FROM settings WHERE key IN ('+keys.map(()=>'?').join(',')+')',keys);
+  if (Number(saved.count)!==accounts.length) return false;
+  const reconciliations = await Promise.all(accounts.map(account=>getCashReconciliation(account.id,month,run)));
+  return reconciliations.every(item=>item.status==='MATCHED');
+}
+
 export async function getCashReconciliation(accountId:string,month:string,run:Query=query):Promise<CashReconciliation> {
   const [start,end] = monthBounds(month);
   const [journal,{summary},saved] = await Promise.all([
     run<{id:string;entry_date:string;direction:string;amount:string|number;source_type:string;source_id:string|null;description:string}>(`SELECT id,entry_date,direction,amount,source_type,source_id,description FROM ledger_entries
       WHERE account_id=? AND entry_date>=? AND entry_date<? ORDER BY id`,[accountId,start,end]),
-    getCashLedger({accountId,month},run),readCashSetting<SavedReconciliation>(run,reconKey(accountId,month)),
+    getCashLedger({accountId,month,pageSize:1},run),readCashSetting<SavedReconciliation>(run,reconKey(accountId,month)),
   ]);
   const fingerprint = createHash('sha256').update(JSON.stringify([accountId,month,summary.opening,summary.closing,journal])).digest('hex');
   const status = !saved ? 'UNREVIEWED' : saved.fingerprint!==fingerprint ? 'STALE' : round(saved.statementBalance-saved.bookBalance)===0 ? 'MATCHED' : 'DIFFERENT';

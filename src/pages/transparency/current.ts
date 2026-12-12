@@ -1,12 +1,11 @@
 import type { APIRoute } from 'astro';
-import { publicJournalParams, publicReportFilters, publicReportPath, publicReportPeriod } from '../../lib/transparency-data';
+import { publicReportLocation, publicReportPeriod } from '../../lib/transparency-data';
 
 export const GET: APIRoute = async ({url}) => {
-  const filters=publicReportFilters(url.searchParams);
   return new Response(null, {
     status: 302,
     headers: {
-      Location: publicReportPath(publicReportPeriod(),filters.tab,filters.tab==='public_ledger'?publicJournalParams(filters):{}),
+      Location: publicReportLocation(url.searchParams,publicReportPeriod()),
       'Cache-Control':'no-store',
     },
   });

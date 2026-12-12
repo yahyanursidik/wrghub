@@ -297,6 +297,8 @@ try {
   await sql("INSERT INTO accounts (id,community_id,code,name,type,balance) VALUES ('acc-fixture-cash','comm-01','FIXTURE-CASH','Kas tunai uji','CASH',0)");
   const manual={invoiceId:otherInvoice.id,amount:50000,paidAt:'2026-11-03',method:'CASH',reference:'FIXTURE-CASH-01',accountId:'acc-fixture-cash'};
   await call('/api/payments/create',treasurer,{...manual,propertyCode:'U-01'},400);
+  await call('/api/payments/create',treasurer,{...manual,paidAt:'2199-12-01',reference:'FIXTURE-FUTURE-CASH'},400);
+  assert.equal(Number((await sql("SELECT COUNT(*) AS count FROM payments WHERE reference='FIXTURE-FUTURE-CASH'"))[0].count),0);
   const manualPaid=await call('/api/payments/create',treasurer,manual,201);
   assert.equal(manualPaid.propertyCode,'U-02');
   assert.equal(manualPaid.billingPeriodId,published.periodId);
@@ -330,6 +332,7 @@ try {
   const month=today.slice(0,7);
   const balance=async id=>Number((await sql('SELECT balance FROM accounts WHERE id=$1',[id]))[0].balance);
   const expenseJournal=async id=>sql("SELECT id,source_type,account_id,direction,amount,entry_date,created_by FROM ledger_entries WHERE source_id=$1 ORDER BY source_type",[id]);
+  const expenseMetadata=async id=>JSON.parse((await sql('SELECT value FROM settings WHERE key=$1',['cash-expense:'+id]))[0]?.value || '{}');
   const proof='data:application/pdf;base64,'+Buffer.from('%PDF-1.4\n%%EOF').toString('base64');
   const draftInput={categoryId:'cat-pemeliharaan',accountId:'acc-main',title:'Pengecatan lorong uji',amount:120000,expenseDate:today,bookNow:false,receiptFile:proof};
   await call('/api/expenses/categories',auditor,{name:'Perlengkapan Uji'},403);
@@ -354,6 +357,13 @@ try {
   assert.deepEqual(books.map(item=>item.status).sort(),[200,409]);
   const [postedExpense]=await expenseJournal(draft.id);
   assert.deepEqual([postedExpense.account_id,postedExpense.direction,Number(postedExpense.amount),postedExpense.created_by],['acc-main','OUT',120000,'treasurer']);
+  const classification={id:draft.id,expenseNature:'SUDDEN',expensePurpose:'GREEN_WASTE'};
+  await call('/api/expenses/update',treasurer,{...classification,expensePurpose:'INVALID'},400);
+  const bookedBalance=await balance('acc-main');
+  await call('/api/expenses/update',treasurer2,classification);
+  assert.deepEqual(await expenseMetadata(draft.id),{expenseNature:'SUDDEN',expensePurpose:'GREEN_WASTE'});
+  assert.deepEqual(await expenseJournal(draft.id),[postedExpense]);
+  assert.equal(await balance('acc-main'),bookedBalance);
   const createdAccount=await call('/api/accounts/save',treasurer,{name:'Rekening kerja uji',code:'WORK',type:'CASH',balance:300000},201);
   await call('/api/accounts/save',treasurer,{id:createdAccount.id,name:'Rekening kerja uji',code:'WORK',type:'CASH',balance:99999});
   assert.equal(await balance(createdAccount.id),300000);
@@ -371,16 +381,25 @@ try {
   assert.equal(await balance(createdAccount.id),300000);
   const expenseRows=await expenseJournal(draft.id);
   assert.deepEqual(expenseRows.map(row=>[row.source_type,row.direction,Number(row.amount)]),[['EXPENSE','OUT',130000],['EXPENSE_REVERSAL','IN',130000]]);
+  await call('/api/expenses/update',treasurer2,{id:draft.id,expensePurpose:'CLEANING_EQUIPMENT'});
+  assert.deepEqual(await expenseMetadata(draft.id),{expenseNature:'SUDDEN',expensePurpose:'CLEANING_EQUIPMENT'});
+  assert.deepEqual(await expenseJournal(draft.id),expenseRows);
+  assert.equal(await balance(createdAccount.id),300000);
   assert.ok((await invoke('/admin/ledger?expense='+draft.id,treasurer2)).payload.includes(expenseRows[1].id));
   await call('/api/ledger/delete',treasurer,{ledgerId:expenseRows[1].id,reason:'Jurnal dari pengeluaran'},400);
 
   const aid=await call('/api/expenses/social/create',treasurer,{...draftInput,receiptFile:undefined,amount:27000,bookNow:true,aidDate:today,categoryId:'cat-dana-kesehatan',
     recipientName:'PENERIMA-UJI-PRIVAT',aidType:'SANTUNAN_DUKA_CITA',description:'CATATAN-UJI-PRIVAT'},201);
   assert.equal((await expenseJournal(aid.id)).length,1);
+  assert.equal((await expenseMetadata(aid.id)).expenseNature,'NON_ROUTINE');
+  await call('/api/expenses/update',treasurer2,{id:aid.id,aidType:'SANTUNAN_KESEHATAN',expenseNature:'SUDDEN'});
+  const aidDetails=await expenseMetadata(aid.id);
+  assert.deepEqual([aidDetails.expenseNature,aidDetails.expensePurpose,aidDetails.recipientName],['SUDDEN','HEALTH_AID','PENERIMA-UJI-PRIVAT']);
   assert.ok((await invoke('/admin/expenses?tab=social_aid',treasurer2)).payload.includes('PENERIMA-UJI-PRIVAT'));
   const siteReport=await invoke('/transparency/'+month.replace('-','/')+'?tab=public_ledger',null);
   assert.equal(siteReport.status,200);
   assert.ok(siteReport.payload.includes('Bantuan sosial'));
+  assert.match(siteReport.payload.replace(/<!--[\s\S]*?-->/g,''),/Dadakan[^<]*Bantuan kesehatan/);
   assert.doesNotMatch(siteReport.payload,/PENERIMA-UJI-PRIVAT|CATATAN-UJI-PRIVAT|data:application\/pdf/);
   const activeFacility=await call('/api/facilities/create',chair,{name:'Balai Fasum Uji',code:'F-CASH-UJI',category:'BALAI_WARGA',location:'Blok Uji'},201);
   const project=await call('/api/expenses/projects/create',treasurer,{projectName:'Perawatan Balai Uji',projectType:'PERBAIKAN_PERALATAN',budgetAmount:90000,
@@ -393,16 +412,32 @@ try {
   const recurringRoute='/api/expenses/recurring';
   const config=await call(recurringRoute+'/config',treasurer2);
   const recurringMonth='2025-02';
-  const recurringItem={id:'rec-fixture',title:'Biaya rutin uji',amount:15000,categoryId:'cat-pemeliharaan',accountId:createdAccount.id,executionDay:31,isActive:true};
+  const recurringItem={id:'rec-fixture',title:'Biaya rutin uji',amount:15000,categoryId:'cat-pemeliharaan',accountId:createdAccount.id,executionDay:31,isActive:true,
+    expensePurpose:'POST_ELECTRICITY'};
   const savedConfig=await call(recurringRoute+'/config',treasurer,{items:[recurringItem],expectedVersion:config.version});
   await call(recurringRoute+'/config',treasurer2,{items:[],expectedVersion:config.version},409);
   const preview=await call(recurringRoute+'/process?month='+recurringMonth,treasurer2);
-  assert.deepEqual(preview.rows.map(row=>[row.state,row.date]),[['READY','2025-02-28']]);
+  assert.deepEqual(preview.rows.map(row=>[row.state,row.date,row.expensePurpose]),[['READY','2025-02-28','POST_ELECTRICITY']]);
   const recurringRequest={month:recurringMonth,itemIds:[recurringItem.id],expectedVersion:preview.version};
   const generated=await Promise.all([treasurer,treasurer2].map(cookie=>invoke(recurringRoute+'/process',cookie,recurringRequest)));
   assert.deepEqual(generated.map(item=>item.status).sort(),[201,409]);
   assert.deepEqual((await call(recurringRoute+'/process?month='+recurringMonth,treasurer2)).rows.map(row=>row.state),['BOOKED']);
-  assert.equal((await expenseJournal(generated.find(item=>item.status===201).payload.data.ids[0])).length,1);
+  const generatedExpenseId=generated.find(item=>item.status===201).payload.data.ids[0];
+  assert.equal((await expenseJournal(generatedExpenseId)).length,1);
+  const generatedDetails=await expenseMetadata(generatedExpenseId);
+  assert.deepEqual([generatedDetails.expenseNature,generatedDetails.expensePurpose],['ROUTINE','POST_ELECTRICITY']);
+  await call('/api/expenses/update',treasurer2,{id:generatedExpenseId,expenseNature:'NON_ROUTINE'},400);
+  const secondRoutine={...recurringItem,id:'rec-fixture-water',expensePurpose:'POST_WATER'};
+  const expandedConfig=await call(recurringRoute+'/config',treasurer,{items:[recurringItem,secondRoutine],expectedVersion:savedConfig.version});
+  const sameTitlePreview=await call(recurringRoute+'/process?month='+recurringMonth,treasurer2);
+  assert.deepEqual(sameTitlePreview.rows.map(row=>[row.state,row.expenseId ?? null,row.expensePurpose]),
+    [['BOOKED',generatedExpenseId,'POST_ELECTRICITY'],['READY',null,'POST_WATER']]);
+  await call('/api/expenses/update',treasurer2,{id:generatedExpenseId,expenseDate:'2025-04-01',expensePurpose:'POST_UTILITIES'});
+  const movedRoutine=await call(recurringRoute+'/process?month='+recurringMonth,treasurer2);
+  assert.deepEqual(movedRoutine.rows.map(row=>[row.state,row.expenseId ?? null,row.expensePurpose]),
+    [['BOOKED',generatedExpenseId,'POST_UTILITIES'],['READY',null,'POST_WATER']]);
+  await call(recurringRoute+'/process',treasurer,{...recurringRequest,expectedVersion:movedRoutine.version},400);
+  await call('/api/expenses/update',treasurer2,{id:generatedExpenseId,expenseDate:'2025-02-28',expensePurpose:'POST_ELECTRICITY'});
   const previousExpenses=await invoke('/transparency/2025/03?tab=cashflow_summary',null);
   assert.equal(previousExpenses.status,200);
   assert.match(previousExpenses.payload.replace(/<!--[\s\S]*?-->/g,''),/Terakhir dibukukan: Februari 2025/);
@@ -412,7 +447,8 @@ try {
   const publicExpenseArchive=await invoke('/transparency/2025/02?tab=public_ledger&scope=expenses&download=csv',null);
   assert.equal(publicExpenseArchive.status,200);
   assert.match(publicExpenseArchive.payload,/"Pengeluaran","Fasilitas umum","Keluar","15000"/);
-  await call(recurringRoute+'/config',treasurer,{items:[],expectedVersion:savedConfig.version});
+  assert.match(publicExpenseArchive.payload,/"Rutin","Listrik pos"/);
+  await call(recurringRoute+'/config',treasurer,{items:[],expectedVersion:expandedConfig.version});
   assert.deepEqual((await call(recurringRoute+'/config',treasurer2)).items,[]);
 
   const transfer=await call('/api/ledger/transfer',treasurer,{fromAccountId:'acc-main',toAccountId:createdAccount.id,amount:10000,description:'Mutasi rekening uji',entryDate:today},201);
@@ -449,8 +485,11 @@ try {
   assert.doesNotMatch(older.payload,/led-pager-505/);
   const accurate=await invoke('/admin/ledger?account='+pagedAccount.id+'&q=led-pager-005&download=csv',auditor);
   assert.match(accurate.payload,/,"50","led-pager-005"/);
-  const marker=(await sql("SELECT COUNT(*) AS count FROM audit_logs WHERE actor_user_id='treasurer' AND action IN ('expense.book','expense.update','expense.cancel','ledger.reconcile')"))[0];
-  assert.equal(Number(marker.count),4);
+  const expenseAudit = await sql(`SELECT action,COUNT(*) AS count FROM audit_logs WHERE actor_user_id='treasurer'
+    AND ((entity_id=$1 AND action IN ('expense.book','expense.update','expense.cancel')) OR (entity_id=$2 AND action='ledger.reconcile'))
+    GROUP BY action ORDER BY action`,[draft.id,createdAccount.id]);
+  assert.deepEqual(expenseAudit.map(row=>[row.action,Number(row.count)]),
+    [['expense.book',1],['expense.cancel',1],['expense.update',3],['ledger.reconcile',1]]);
   console.log('PASS pengeluaran draf → buku kas → koreksi rekening → pembatalan; bukti privat, proyek fasum, laporan warga, pos rutin idempoten, dan rekonsiliasi lintas sesi.');
 
   const budgetApi='/api/budget';
@@ -676,6 +715,17 @@ try {
   const ownDues=await invoke('/warga?tab=iuran&month='+month,owner2);
   assert.equal(ownDues.status,200);
   assert.match(ownDues.payload,/Portal Warga/);
+  assert.doesNotMatch(summary.payload,/data-cash-value="closing"/);
+  assert.ok((await sql("SELECT id FROM accounts WHERE type='RESERVE'")).length);
+  const operatingAccounts = await sql("SELECT id FROM accounts WHERE is_active=true AND type<>'RESERVE'");
+  for (const account of operatingAccounts) {
+    const current = await call(reconPath+'?account='+account.id+'&month='+month,treasurer2);
+    await call(reconPath,treasurer2,{accountId:account.id,month,expectedVersion:current.fingerprint,statementBalance:current.summary.closing});
+  }
+  const reconciledPublic = await invoke(publicPath);
+  assert.equal(reconciledPublic.status,200);
+  assert.match(reconciledPublic.payload,/data-cash-value="closing"/);
+  assert.match(reconciledPublic.payload,/Rekening operasional sudah dicocokkan/);
   console.log('PASS Kasbon dan Transparansi PostgreSQL: kebijakan dan peran, pencairan, angsuran idempoten, potong gaji tanpa arus ganda, pembalikan, kuitansi privat, saldo dan CSV publik.');
 
   await call('/api/users/recovery-code',treasurer,{userId:'chair',identityVerified:true},403);

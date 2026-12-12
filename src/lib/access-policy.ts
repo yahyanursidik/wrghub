@@ -1,6 +1,6 @@
 import type { ResidentItem } from '../types/property-submodules';
 import type { UserRole } from '../types/auth';
-import { navigationForRole } from './navigation';
+import { dashboardItem, navigationForRole, navigationPath } from './navigation';
 import { hasWorkspace } from './dashboard-workspace';
 
 const leaders: UserRole[] = ['SUPER_ADMIN', 'CHAIRMAN'];
@@ -21,8 +21,9 @@ export function residentsForRole(items:ResidentItem[],role:UserRole):ResidentIte
 export const isResidentRole = (role: UserRole) => residentRoles.includes(role);
 
 export function canAccessAdminPage(role: UserRole, pathname: string) {
-  if (pathname.replace(/\/$/, '') === '/admin') return hasWorkspace(role);
-  return navigationForRole(role).some(group => group.items.some(item => item.href === pathname.replace(/\/$/, '')));
+  const path = navigationPath(pathname);
+  if (path === dashboardItem.href) return hasWorkspace(role);
+  return navigationForRole(role).some(group => group.items.some(item => item.href === path));
 }
 
 export function allowedApiRoles(path: string, method: string): UserRole[] | null {

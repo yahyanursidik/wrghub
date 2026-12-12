@@ -62,6 +62,14 @@ export const manualPayment=paymentFields.extend({
 type InvoiceRow={id:string;property_id:string;billing_period_id:string;status:string;total:number|string;paid_amount:number|string};
 type PendingRow={id:string;property_id:string;billing_period_id:string;invoice_id:string|null;amount:number|string;status:string;paid_at:string|Date;reference:string|null};
 const payable=new Set(['UNPAID','PARTIAL','PARTIALLY_PAID','PENDING_VERIFICATION','OVERDUE']);
+
+function paymentDate(value:string|Date) {
+  const date=jakartaDate(value);
+  if(!dateField.safeParse(date).success) throw new OperationalError('Tanggal pembayaran perlu diperbaiki sebelum verifikasi.');
+  if(date>jakartaDate()) throw new OperationalError('Tanggal pembayaran tidak boleh melewati hari ini.',400);
+  return date;
+}
+
 async function findInvoice(run:Query,lock:string,propertyId:string,periodId:string,invoiceId?:string|null) {
   const rows=await run<InvoiceRow>(`SELECT id,property_id,billing_period_id,status,total,paid_amount FROM invoices
     WHERE property_id=? AND billing_period_id=? ${invoiceId?'AND id=?':''} ORDER BY id LIMIT 2`+lock,
@@ -81,6 +89,7 @@ async function checkReference(run:Query,invoice:InvoiceRow,reference:string) {
   if(previous.length) throw new OperationalError('Referensi ini sudah dibukukan pada tagihan tersebut.');
 }
 async function insertPending(run:Query,invoice:InvoiceRow,input:z.output<typeof paymentFields>,actor:UserSession,paidAt:string) {
+  paymentDate(paidAt);
   checkAmount(invoice,input.amount);
   const pending=await run(`SELECT id FROM payments WHERE status='PENDING' AND
     (invoice_id=? OR (invoice_id IS NULL AND property_id=? AND billing_period_id=?)) LIMIT 1`,[invoice.id,invoice.property_id,invoice.billing_period_id]);
@@ -103,6 +112,7 @@ export async function submitPayment(input:z.output<typeof paymentSubmit>,actor:U
 }
 async function bookPayment(run:Query,lock:string,payment:PendingRow,invoice:InvoiceRow,actor:UserSession,accountId='acc-main') {
   if(payment.status!=='PENDING') throw new OperationalError('Pembayaran sudah diproses.');
+  const date=paymentDate(payment.paid_at);
   const amount=Number(payment.amount);
   checkAmount(invoice,amount);
   if(payment.reference) await checkReference(run,invoice,payment.reference);
@@ -111,8 +121,6 @@ async function bookPayment(run:Query,lock:string,payment:PendingRow,invoice:Invo
   if(!account) throw new OperationalError('Rekening kas penerima tidak aktif atau belum dikonfigurasi.');
   const [property]=await run<{code:string}>('SELECT code FROM properties WHERE id=?',[invoice.property_id]);
   const now=new Date().toISOString();
-  const date=jakartaDate(payment.paid_at);
-  if(!date) throw new OperationalError('Tanggal pembayaran perlu diperbaiki sebelum verifikasi.');
   const paidAmount=Number(invoice.paid_amount)+amount;
   const invoiceStatus=paidAmount===Number(invoice.total)?'PAID':'PARTIAL';
   await run("UPDATE payments SET status='VERIFIED',invoice_id=?,verified_by=?,verified_at=?,updated_at=? WHERE id=?",[invoice.id,actor.id,now,now,payment.id]);
@@ -219,10 +227,12 @@ export async function editPendingPayment(input:z.output<typeof paymentEdit>,acto
     const invoice=await findInvoice(run,lock,row.property_id,row.billing_period_id,row.invoice_id);
     const amount=input.amount ?? Number(row.amount);
     checkAmount(invoice,amount);
+    const paidAt=input.paidAt ? input.paidAt+'T12:00:00+07:00' : iso(row.paid_at);
+    paymentDate(paidAt);
     const reference=input.reference || row.reference || row.id;
     await checkReference(run,invoice,reference);
     await run('UPDATE payments SET amount=?,method=?,reference=?,paid_at=?,notes=?,proof_file_url=coalesce(?,proof_file_url),updated_at=? WHERE id=?',
-      [amount,input.method ?? row.method,reference,input.paidAt ? input.paidAt+'T12:00:00+07:00' : iso(row.paid_at),
+      [amount,input.method ?? row.method,reference,paidAt,
         input.notes ?? row.notes,input.proofFileUrl ?? null,new Date().toISOString(),row.id]);
     await operationalAudit(run,actor,'payment.update','PAYMENT',row.id,{invoiceId:invoice.id,amount});
   });

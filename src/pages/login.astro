@@ -1,11 +1,11 @@
 ---
-import { UnifiedLoginView } from '../components/auth/UnifiedLoginView';
+import { UnifiedLoginView, readLoginSubTab } from '../components/auth/UnifiedLoginView';
 import { financeMonthPattern } from '../lib/cash-data';
 import '../styles/global.css';
 
 const rawPortal = Astro.url.searchParams.get('portal');
 const portal = rawPortal === 'admin' ? 'admin' : rawPortal === 'security' ? 'security' : 'resident';
-const tab = (Astro.url.searchParams.get('tab') as any) || 'portal_login';
+const tab = readLoginSubTab(Astro.url.searchParams.get('tab'));
 const month = Astro.url.searchParams.get('month') || '';
 const residentDuesMonth = portal==='resident' && Astro.url.searchParams.get('tujuan')==='iuran' && financeMonthPattern.test(month) ? month : undefined;
 const residentComplaint = portal==='resident' && Astro.url.searchParams.get('tujuan')==='aduan';

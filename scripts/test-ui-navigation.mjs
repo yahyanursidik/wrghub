@@ -101,6 +101,11 @@ try {
       assert.equal(signedIn.status, 200, `Login ${role}`);
       assert.equal(signedIn.data.redirectUrl, expected);
       await navigate(expected, `[${attribute}="${role}"]`);
+      if (!isResident) {
+        const financeRole = ['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR'].includes(role);
+        assert.equal(await evaluate(`Boolean(document.querySelector('.workspace-shortcuts a[href="/transparency"]'))`),financeRole);
+        assert.equal(await evaluate(`Boolean(document.querySelector('.workspace-shortcuts a[href="/admin/expenses"]'))`),financeRole);
+      }
       for (const width of [320, 375, 414, 768, 1440]) {
         await viewport(width);
         await noOverflow(`${role} ${width}px`);
@@ -119,6 +124,7 @@ try {
   await evaluate(`localStorage.setItem('wargahub_user', JSON.stringify(${JSON.stringify(login.body.data.user)}))`);
 
   for (const width of [320, 360, 375, 414, 768, 1440]) {
+    const verifyPropertySearch = width===320 && process.env.UI_TEST_ISOLATED==='1';
     await viewport(width);
     await navigate('/admin', '.admin-header');
     await wait(`document.querySelector('.admin-sidebar[data-ready="true"]')`);
@@ -130,15 +136,36 @@ try {
       await evaluate(`document.querySelector('[aria-label="Buka menu navigasi"]').click()`);
       await wait(`document.querySelector('.navigation-drawer').open`);
       assert.equal(await evaluate(`document.body.style.overflow`), 'hidden');
+      assert.ok(await evaluate(`Array.from(document.querySelectorAll('.navigation-drawer [aria-controls]')).every(button=>document.getElementById(button.getAttribute('aria-controls')))`));
       await screenshot(`menu-${width}`);
       await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       await wait(`!document.querySelector('.navigation-drawer').open`);
+      assert.equal(await evaluate(`document.querySelectorAll('.navigation-drawer nav').length`),0);
     }
+    if (verifyPropertySearch) await evaluate(`(()=>{
+      const request = window.fetch.bind(window);
+      window.__propertyRequests = 0;
+      window.fetch = (input, options) => {
+        if (new URL(input instanceof Request ? input.url : input, location.href).pathname === '/api/properties') window.__propertyRequests++;
+        return request(input, options);
+      };
+    })()`);
     await evaluate(`document.querySelector('.header-search').click()`);
     await wait(`document.querySelector('.search-dialog').open`);
     assert.equal(await evaluate(`document.activeElement.tagName`), 'INPUT');
+    if (verifyPropertySearch) assert.equal(await evaluate('window.__propertyRequests'),0);
     await cdp('Input.insertText', { text: 'pengeluaran' });
     await wait(`document.querySelector('.search-dialog .search-result')?.textContent.includes('Pengeluaran')`);
+    if (verifyPropertySearch) {
+      await wait('window.__propertyRequests === 1');
+      await evaluate('document.activeElement.select()');
+      await cdp('Input.insertText', { text:'A-01' });
+      await wait(`document.querySelector('.search-dialog a[href="/admin/properties?q=A-01"]')`);
+      assert.equal(await evaluate('window.__propertyRequests'),1);
+      await evaluate('document.activeElement.select()');
+      await cdp('Input.insertText', { text:'pengeluaran' });
+      await wait(`document.querySelector('.search-dialog .search-result')?.textContent.includes('Pengeluaran')`);
+    }
     await screenshot(`search-${width}`);
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
     await wait(`location.pathname === '/admin/expenses' && document.querySelector('.admin-header')`);
@@ -278,6 +305,7 @@ try {
     assert.ok(await evaluate(`Boolean(document.querySelector('dialog[open] a[href*="invoice=invoice-a-01"]'))`));
     await navigate('/admin/billing?tab=annual_matrix','main [aria-label="Rekap tahunan"]');
     assert.equal(await evaluate(`document.querySelectorAll('main [data-month-status="unissued"]').length`),22);
+    assert.ok(await evaluate(`document.querySelector('main [aria-label="Rekap tahunan"]').textContent.includes('1 bulan belum lunas')`));
     await navigate('/admin/payments?tab=manual_counter&invoice=invoice-a-02','main [aria-label="Catat pembayaran"]');
     assert.equal(await evaluate(`document.querySelector('main [aria-label="Catat pembayaran"] select[required]').value`),'invoice-a-02');
     assert.equal(await evaluate(`document.querySelector('main [aria-label="Catat pembayaran"] input[type="number"]').value`),'250000');
@@ -299,14 +327,33 @@ try {
     await wait(`document.querySelector('dialog[open] input[name=title]')`);
     await noOverflow('Expense form 320');
     await screenshot('cash-expense-dialog-320');
-    await evaluate(`(()=>{const form=document.querySelector('dialog[open] form'); form.elements.title.value='Perlengkapan kas uji dari UI'; form.elements.amount.value='20000'; form.elements.categoryId.value='cat-pemeliharaan'; form.elements.bookNow.value='draft'; form.requestSubmit();})()`);
+    await evaluate(`(()=>{
+      const form=document.querySelector('dialog[open] form');
+      form.elements.title.value='Perlengkapan kas uji dari UI';
+      form.elements.amount.value='20000';
+      form.elements.categoryId.value='cat-pemeliharaan';
+      form.elements.expenseNature.value='SUDDEN';
+      form.elements.expensePurpose.value='CLEANING_EQUIPMENT';
+      form.elements.bookNow.value='draft';
+      form.requestSubmit();
+    })()`);
     await wait(`location.search.includes('saved=expense') && document.querySelector('[data-expense-id]')?.textContent.includes('Draf') && !document.querySelector('astro-island[ssr][client="load"]')`);
+    assert.match(await evaluate(`document.querySelector('[data-expense-id]').textContent`),/Dadakan · Pembelian\/perbaikan alat kebersihan/);
     assert.equal(await evaluate(`Boolean(document.querySelector('[data-expense-id] a[href^="/admin/ledger"]'))`),false);
     await evaluate(`Array.from(document.querySelectorAll('[data-expense-id] button')).find(b=>b.textContent.trim()==='Bukukan').click()`);
     await wait(`document.querySelector('dialog[open] form')`);
     await evaluate(`document.querySelector('dialog[open] form').requestSubmit()`);
     await wait(`location.search.includes('saved=book') && Boolean(document.querySelector('[data-expense-id] a[href^="/admin/ledger"]')) && !document.querySelector('astro-island[ssr][client="load"]')`);
     const writtenJournal=await evaluate(`document.querySelector('[data-expense-id] a[href^="/admin/ledger"]').getAttribute('href')`);
+    await evaluate(`Array.from(document.querySelectorAll('[data-expense-id] button')).find(button=>button.textContent.trim()==='Jenis dan pos').click()`);
+    await wait(`document.querySelector('dialog[open] select[name=expensePurpose]')`);
+    await evaluate(`(()=>{
+      const form=document.querySelector('dialog[open] form');
+      form.elements.expensePurpose.value='GREEN_WASTE';
+      form.requestSubmit();
+    })()`);
+    await wait(`location.search.includes('saved=classification') && document.querySelector('[data-expense-id]')?.textContent.includes('Pembuangan sampah pohon/ranting')`);
+    assert.equal(await evaluate(`document.querySelector('[data-expense-id] a[href^="/admin/ledger"]').getAttribute('href')`),writtenJournal);
     await navigate(writtenJournal,'main [data-journal-id]');
     assert.equal(await evaluate(`document.querySelector('main h1').textContent.trim()`),'Jurnal pengeluaran');
     assert.ok(await evaluate(`document.querySelector('[data-journal-id]').textContent.includes('Perlengkapan kas uji dari UI')`));
@@ -445,10 +492,26 @@ try {
     }
     await viewport(320);
     await navigate('/transparency/2026/10?tab=cashflow_summary','main [aria-label="Target dan penerimaan iuran"]');
+    const monthPickerLayout = await evaluate(`(() => {
+      const field = document.querySelector('form[action="/transparency"] input[type="month"]');
+      const button = field.form.querySelector('button[type="submit"]');
+      const bounds = field.getBoundingClientRect();
+      return {width:bounds.width, stacked:button.getBoundingClientRect().top >= bounds.bottom};
+    })()`);
+    assert.ok(monthPickerLayout.width >= 192 && monthPickerLayout.stacked, 'Month picker text needs space on narrow phones');
     const publicSummary=await evaluate(`document.querySelector('[aria-label="Target dan penerimaan iuran"]').innerText.replace(/\\s+/g,' ')`);
     assert.match(publicSummary,/Total yang harus diterima Rp500\.000/);
     assert.match(publicSummary,/sudah diterima.*Sisa tagihan/);
-    const expenseLink=await evaluate(`document.querySelector('[aria-label="Pengeluaran yang dibukukan"] a').getAttribute('href')`);
+    await evaluate(`document.querySelector('a[href="#rincian-pengeluaran"]').click()`);
+    await wait(`location.hash === '#rincian-pengeluaran'`);
+    const expenseBreakdown=await evaluate(`document.querySelector('#rincian-pengeluaran').innerText.replace(/\\s+/g,' ')`);
+    assert.match(expenseBreakdown,/Rutin Rp50\.000/);
+    assert.match(expenseBreakdown,/Listrik pos Rp50\.000/);
+    assert.match(expenseBreakdown,/Pembuangan sampah pohon\/ranting/);
+    await evaluate(`document.querySelector('[aria-label="Pengeluaran yang dibukukan"] summary').click()`);
+    assert.match(await evaluate(`document.querySelector('[aria-label="Rincian pengeluaran"]').innerText`),/Listrik pos/);
+    await noOverflow('Rincian jenis dan pos pengeluaran 320');
+    const expenseLink=await evaluate(`document.querySelector('[aria-label="Pengeluaran yang dibukukan"] a[href*="scope=expenses"]').getAttribute('href')`);
     assert.equal(expenseLink,'/transparency/2026/10?tab=public_ledger&scope=expenses');
     await navigate(expenseLink,'main [aria-label="Entri jurnal"]');
     assert.match(await evaluate(`document.querySelector('main h2').textContent`),/Jurnal pengeluaran/);
@@ -487,7 +550,8 @@ try {
     const publicCsv=await evaluate(`document.querySelector('main a[download]').getAttribute('href')`);
     const csvText=await evaluate(`fetch(${JSON.stringify(publicCsv)},{credentials:'omit'}).then(r=>r.text())`);
     assert.match(csvText,/Nomor jurnal publik/);
-    assert.doesNotMatch(csvText,/PRIVATE-FINANCIAL|INV-TEST|A-01|A-02/);
+    assert.match(csvText,/"Rutin","Listrik pos"/);
+    assert.doesNotMatch(csvText,/PRIVATE-FINANCIAL|PRIVATE-EXPENSE|Perbaikan lampu uji|INV-TEST|A-01|A-02/);
     await clickNamedButton('Bagikan');
     await wait(`document.querySelector('dialog[open][aria-label="Bagikan laporan"] img')`);
     assert.equal(await evaluate(`new URL(document.querySelector('dialog[open] input').value).searchParams.get('tab')`),'public_ledger');
@@ -515,6 +579,31 @@ try {
       settings: ['branding', 'profile', 'finances', 'security', 'sanitation', 'notifications', 'committee', 'inputs_directory'],
       complaints: [], documents: [], audit: [], notifications: [], backup: [], passwords: [],
     };
+    await navigate('/admin/security-gate?tab=guards','.admin-header');
+    await evaluate(`localStorage.setItem('wargahub_security_guards','[]')`);
+    await navigate('/admin/security-gate?tab=guards&check=empty','.admin-header');
+    await wait(`document.querySelector('main').innerText.includes('Belum ada personel di daftar ini.')`);
+    await evaluate(`{
+      const guard = {
+        id: 'SEC-test-new', fullName: 'Personel Uji', nip: 'SEC-UJI', role: 'Satpam',
+        dutyCategory: 'KEAMANAN_MURNI', team: 'Uji', shift: 'SHIFT_PAGI',
+        assignedPost: 'Pos Uji', status: 'AKTIF_BERTUGAS',
+        certification: 'GADA_PRATAMA', regNumber: '', phone: '0800000000',
+        emergencyContact: '', salary: 0, nightAllowance: 0, joinDate: '2026-10-01', notes: '',
+      };
+      localStorage.setItem('wargahub_security_guards',JSON.stringify([guard, {
+        ...guard, id: 'SEC-test-deleted', nip: 'SEC-LAMA',
+      }]));
+      localStorage.setItem('wargahub_deleted_guards',JSON.stringify(['SEC-test-deleted',guard.fullName]));
+    }`);
+    await navigate('/admin/security-gate?tab=guards&check=duplicate-name','.admin-header');
+    await wait(`document.querySelector('main').innerText.includes('SEC-UJI')`);
+    assert.equal(await evaluate(`document.querySelector('main').innerText.includes('SEC-LAMA')`),false);
+    await evaluate(`{
+      localStorage.removeItem('wargahub_security_guards');
+      localStorage.removeItem('wargahub_deleted_guards');
+    }`);
+
     const findings = [];
     let checked = 0;
     for (const [menu, tabs] of Object.entries(menus)) {

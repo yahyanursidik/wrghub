@@ -1,20 +1,21 @@
 import { ArrowUpRight, ChevronRight, CircleDot, LayoutGrid } from 'lucide-react';
 import { roleLabels } from '../../lib/navigation';
-import { getWorkspaceNavigation, workItems, type WorkKey, type WorkspaceRole } from '../../lib/dashboard-workspace';
+import { workItems, type getWorkspaceNavigation, type WorkKey, type WorkspaceRole } from '../../lib/dashboard-workspace';
 import { formatRupiah } from '../../lib/format';
 
 interface Props {
   role: WorkspaceRole;
   name: string;
   counts: Partial<Record<WorkKey, number | null>>;
+  workspace: ReturnType<typeof getWorkspaceNavigation>;
 }
 
 const showValue = (key: WorkKey, value: number | null | undefined) =>
   value == null ? '—' : key === 'cash' ? formatRupiah(value) : new Intl.NumberFormat('id-ID').format(value);
 const isQueue = (key: WorkKey) => key === 'payments' || key === 'complaints' || key === 'bookings' || key === 'maintenance';
 
-export function AdminDashboardView({ role, name, counts }: Props) {
-  const { title, groups, items, shortcuts } = getWorkspaceNavigation(role);
+export function AdminDashboardView({ role, name, counts, workspace }: Props) {
+  const { title, groups, items, shortcuts } = workspace;
   const first = items[0];
   const primary = first && isQueue(first)
     ? items.find(key => isQueue(key) && (counts[key] ?? 0) > 0) ?? first

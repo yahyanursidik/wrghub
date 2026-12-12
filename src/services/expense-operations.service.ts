@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { query, writeTransaction, type Query } from '../db/operational-query';
 import { jakartaDate, proofLink } from '../lib/billing-data';
 import { aidTypes, currentFinanceMonth, monthBounds, proofMaxBytes, proofMimes, scheduledExpenseDate, type AidType, type ExpenseCategory, type ExpenseDetails, type ExpenseRow, type FacilityProject, type RecurringExpenseConfigItem, type RecurringPreviewRow } from '../lib/cash-data';
+import { classifyExpense, expensePurposeForAid, isRecurringExpense, parseExpenseDetails } from '../lib/expense-classification';
 import type { UserSession } from '../types/auth';
 import { getAccounts } from './finance.service';
 import { OperationalError, operationalAudit } from './operational-mutation';
@@ -42,14 +43,14 @@ export async function addExpenseCategory(name:string,actor:UserSession) {
 
 type ExpenseRecord = { id:string; category_id:string|null; account_id:string|null; title:string; description:string|null; amount:number|string; expense_date:string; status:string };
 type JournalRecord = { id:string; account_id:string|null; amount:number|string; entry_date:string; direction:string };
-type ExpenseRead = ExpenseRecord & { category_name:string|null;account_name:string|null;has_proof:number;journal_count:number|string;matching_journal_count:number|string;details_json:string|null };
+type ExpenseRead = ExpenseRecord & { category_name:string|null;category_code:string|null;account_name:string|null;has_proof:number;journal_count:number|string;matching_journal_count:number|string;details_json:string|null };
 
 export async function getExpenses(id?: string): Promise<ExpenseRow[]> {
   const [rows,payroll] = await Promise.all([query<ExpenseRead>(`WITH expense_journals AS (
       SELECT source_id,COUNT(*) AS journal_count, MIN(account_id) AS account_id, MIN(entry_date) AS entry_date,
         MIN(amount) AS amount, MIN(direction) AS direction
       FROM ledger_entries WHERE source_type='EXPENSE' ${id ? 'AND source_id=?' : ''} GROUP BY source_id
-    ) SELECT e.id,e.category_id,e.account_id,e.title,e.description,e.amount,e.expense_date,e.status,c.name AS category_name,a.name AS account_name,
+    ) SELECT e.id,e.category_id,e.account_id,e.title,e.description,e.amount,e.expense_date,e.status,c.name AS category_name,c.code AS category_code,a.name AS account_name,
       CASE WHEN e.receipt_file_url IS NOT NULL AND e.receipt_file_url<>'' THEN 1 ELSE 0 END AS has_proof,
       COALESCE(j.journal_count,0) AS journal_count,
       CASE WHEN j.journal_count=1 AND j.account_id=e.account_id AND j.entry_date=e.expense_date AND j.amount=e.amount AND j.direction='OUT' THEN 1 ELSE 0 END AS matching_journal_count,
@@ -59,10 +60,14 @@ export async function getExpenses(id?: string): Promise<ExpenseRow[]> {
     ${id ? 'WHERE e.id=?' : ''} ORDER BY e.expense_date DESC,e.created_at DESC,e.id DESC`, id ? [id, id] : []),
     query<{key:string;value:string}>(id?'SELECT key,value FROM settings WHERE key=?':"SELECT key,value FROM settings WHERE key LIKE 'sl-p-%'",id?[staffPayrollKey(id)]:[])]);
   const payrollKeys=new Set(payroll.filter(row=>(JSON.parse(row.value) as string[]).length).map(row=>row.key));
-  return rows.map(row=>({id:row.id,title:row.title,description:row.description,amount:Number(row.amount),expenseDate:row.expense_date,
-    status:row.status,categoryId:row.category_id,categoryName:row.category_name,accountId:row.account_id,accountName:row.account_name,
-    hasProof:Number(row.has_proof)===1,journalCount:Number(row.journal_count),journalMatches:Number(row.matching_journal_count)===1,
-    payrollLinked:payrollKeys.size>0 && payrollKeys.has(staffPayrollKey(row.id)),details:row.details_json ? JSON.parse(row.details_json) as ExpenseDetails : {}}));
+  return rows.map(row=>{
+    const details = parseExpenseDetails(row.details_json);
+    const classification = classifyExpense({expenseId:row.id,details,categoryCode:row.category_code,categoryName:row.category_name,title:row.title});
+    return {id:row.id,title:row.title,description:row.description,amount:Number(row.amount),expenseDate:row.expense_date,
+      status:row.status,categoryId:row.category_id,categoryName:row.category_name,accountId:row.account_id,accountName:row.account_name,
+      hasProof:Number(row.has_proof)===1,journalCount:Number(row.journal_count),journalMatches:Number(row.matching_journal_count)===1,
+      payrollLinked:payrollKeys.size>0 && payrollKeys.has(staffPayrollKey(row.id)),details,...classification};
+  });
 }
 
 export async function getExpenseCashTotals(month:string,run:Query=query) {
@@ -95,6 +100,13 @@ export async function getExpenseProof(id: string) {
 export interface ExpenseInput {
   categoryId?: string; categoryName?: string; accountId?: string; title: string; amount: number; expenseDate: string;
   description?: string; vendor?: string; receiptFile?: string | null; proofUrl?: string; bookNow?: boolean;
+  expenseNature?: ExpenseDetails['expenseNature']; expensePurpose?: ExpenseDetails['expensePurpose'];
+}
+
+function classifyExpenseDetails(id: string, details: ExpenseDetails, input: Pick<ExpenseInput,'expenseNature'|'expensePurpose'>): ExpenseDetails {
+  const expenseNature = isRecurringExpense(id,details.recurringId) ? 'ROUTINE' : input.expenseNature ?? details.expenseNature;
+  const expensePurpose = details.aidType ? expensePurposeForAid(details.aidType) : input.expensePurpose ?? details.expensePurpose;
+  return {...details,expenseNature,expensePurpose};
 }
 
 function receiptValue(input: Pick<ExpenseInput, 'receiptFile' | 'proofUrl'>) {
@@ -125,11 +137,16 @@ function requirePostedDate(date: string) {
   if (date>jakartaDate()) throw new OperationalError('Tanggal pembayaran tidak boleh melewati hari ini.',400);
 }
 async function selectCategory(run: Query, input: {categoryId?: string;categoryName?: string}) {
-  const categories = await getExpenseCategories(run);
-  const category = categories.find(item=>item.id===input.categoryId) ||
-    categories.find(item=>input.categoryName && item.name.toLowerCase()===input.categoryName.toLowerCase());
-  if (!category) throw new OperationalError('Pilih kategori pengeluaran yang tersedia.',400);
-  return category.id;
+  if (input.categoryId) {
+    const [category] = await run<{id:string}>('SELECT id FROM expense_categories WHERE id=?',[input.categoryId]);
+    if (category) return category.id;
+  }
+  if (input.categoryName) {
+    const name = input.categoryName.toLowerCase();
+    const category = (await getExpenseCategories(run)).find(item=>item.name.toLowerCase()===name);
+    if (category) return category.id;
+  }
+  throw new OperationalError('Pilih kategori pengeluaran yang tersedia.',400);
 }
 async function getLockedExpense(run: Query, lock: string, id: string) {
   const [row] = await run<ExpenseRecord>('SELECT id,category_id,account_id,title,description,amount,expense_date,status FROM expenses WHERE id=?'+lock,[id]);
@@ -161,10 +178,11 @@ async function insertExpense(run: Query, lock: string, actor: UserSession, input
   const status = book ? 'APPROVED' : 'PENDING';
   await run(`INSERT INTO expenses (id,community_id,category_id,account_id,title,description,amount,expense_date,receipt_file_url,recorded_by,approved_by,status)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,[id,community,categoryId,accountId,input.title,input.description || null,input.amount,input.expenseDate,receiptValue(input) || null,actor.id,book ? actor.id : null,status]);
-  const metadata = {...details,vendor:input.vendor || details.vendor};
+  const metadata = classifyExpenseDetails(id,{...details,vendor:input.vendor || details.vendor},input);
   if (Object.values(metadata).some(Boolean)) await putCashSetting(run,detailsKey(id),metadata,'Rincian internal pengeluaran');
   if (book) await postExpenseJournal(run,id,accountId,input.expenseDate,input.amount,input.title,actor);
-  await operationalAudit(run,actor,book?'expense.record':'expense.draft','EXPENSE',id,{title:input.title,categoryId,accountId,amount:input.amount,date:input.expenseDate,status});
+  await operationalAudit(run,actor,book?'expense.record':'expense.draft','EXPENSE',id,{title:input.title,categoryId,accountId,amount:input.amount,date:input.expenseDate,status,
+    expenseNature:metadata.expenseNature,expensePurpose:metadata.expensePurpose});
   return {id,status};
 }
 
@@ -179,11 +197,27 @@ export async function recordExpense(input: ExpenseInput, actor: UserSession, det
 export async function updateExpense(id: string, patch: Partial<ExpenseInput> & { recipientName?:string; aidType?:AidType; memo?:string }, actor: UserSession) {
   return writeTransaction(async (run,lock)=>{
     const before = await getLockedExpense(run,lock,id);
-    if (!['APPROVED','PENDING'].includes(before.status)) throw new OperationalError('Pengeluaran ini tidak dapat diubah.');
-    if ((await payrollInstallments(run,id)).length) throw new OperationalError('Balik potongan terkait dari Kasbon Petugas sebelum mengubah jurnal gaji.');
+    const classificationOnly = Boolean(patch.expenseNature || patch.expensePurpose) &&
+      Object.entries(patch).every(([key,value])=>value===undefined || key==='expenseNature' || key==='expensePurpose');
+    if (!['APPROVED','PENDING'].includes(before.status) && !(classificationOnly && before.status==='CANCELLED')) {
+      throw new OperationalError('Pengeluaran ini tidak dapat diubah.');
+    }
     const existingDetails = await readCashSetting<ExpenseDetails>(run,detailsKey(id)) || {};
+    if (isRecurringExpense(id,existingDetails.recurringId) && patch.expenseNature && patch.expenseNature!=='ROUTINE') {
+      throw new OperationalError('Pengeluaran dari rencana rutin harus tetap berjenis rutin.',400);
+    }
+    if (classificationOnly) {
+      const {expenseNature,expensePurpose} = classifyExpenseDetails(id,existingDetails,patch);
+      await putCashSetting(run,detailsKey(id),{...existingDetails,expenseNature,expensePurpose},'Rincian internal pengeluaran');
+      await operationalAudit(run,actor,'expense.update','EXPENSE',id,{previous:{
+        expenseNature:existingDetails.expenseNature,expensePurpose:existingDetails.expensePurpose,
+      },expenseNature,expensePurpose});
+      return {id,status:before.status};
+    }
+    if ((await payrollInstallments(run,id)).length) throw new OperationalError('Balik potongan terkait dari Kasbon Petugas sebelum mengubah jurnal gaji.');
     if (!existingDetails.aidType && (patch.aidType || patch.recipientName!==undefined || patch.memo!==undefined)) throw new OperationalError('Rincian bantuan hanya berlaku untuk bantuan sosial.',400);
-    const details = {...existingDetails, ...Object.fromEntries(Object.entries({vendor:patch.vendor,recipientName:patch.recipientName,aidType:patch.aidType,memo:patch.memo}).filter(([,value])=>value!==undefined))};
+    const details = classifyExpenseDetails(id,{...existingDetails,
+      ...Object.fromEntries(Object.entries({vendor:patch.vendor,recipientName:patch.recipientName,aidType:patch.aidType,memo:patch.memo}).filter(([,value])=>value!==undefined))},patch);
     const title = details.aidType ? `Bantuan sosial · ${aidTypes[details.aidType]}` : patch.title ?? before.title;
     const description = details.aidType ? null : patch.description===undefined ? before.description : patch.description || null;
     const categoryId = patch.categoryId || patch.categoryName ? await selectCategory(run,patch) : before.category_id;
@@ -211,8 +245,10 @@ export async function updateExpense(id: string, patch: Partial<ExpenseInput> & {
     const receipt = receiptValue(patch);
     await run(`UPDATE expenses SET category_id=?,account_id=?,title=?,description=?,amount=?,expense_date=?${receipt!==undefined?',receipt_file_url=?':''} WHERE id=?`,
       [categoryId,accountId,title,description,amount,date,...(receipt!==undefined?[receipt]:[]),id]);
-    if (Object.keys(details).length) await putCashSetting(run,detailsKey(id),details,'Rincian internal pengeluaran');
-    await operationalAudit(run,actor,'expense.update','EXPENSE',id,{previous:{accountId:before.account_id,amount:Number(before.amount),date:before.expense_date,title:before.title,bookedAmount:posted ? Number(posted.amount) : null},accountId,amount,date,title});
+    if (Object.values(details).some(value=>value!==undefined)) await putCashSetting(run,detailsKey(id),details,'Rincian internal pengeluaran');
+    await operationalAudit(run,actor,'expense.update','EXPENSE',id,{previous:{accountId:before.account_id,amount:Number(before.amount),date:before.expense_date,title:before.title,
+      bookedAmount:posted ? Number(posted.amount) : null,expenseNature:existingDetails.expenseNature,expensePurpose:existingDetails.expensePurpose},accountId,amount,date,title,
+      expenseNature:details.expenseNature,expensePurpose:details.expensePurpose});
     return {id,status:before.status};
   });
 }
@@ -286,6 +322,11 @@ export async function saveFacilityProject(input: Omit<StoredProject,'id'> & {id?
 
 function configVersion(items: RecurringExpenseConfigItem[]) { return hash(JSON.stringify(items)); }
 
+function recurringCategory(categories: ExpenseCategory[], item: RecurringExpenseConfigItem) {
+  return categories.find(entry=>entry.id===item.categoryId) ||
+    categories.find(entry=>entry.name.toLowerCase()===item.categoryName?.toLowerCase());
+}
+
 async function ensureConfigRow(run: Query) {
   await run(`INSERT INTO settings (id,community_id,key,value,description) VALUES (?,?,?,'[]','Rencana pengeluaran rutin')
     ON CONFLICT(key) DO NOTHING`,[`cash-${hash(configKey).slice(0,36)}`,community,configKey]);
@@ -305,12 +346,13 @@ export async function saveRecurringExpensesConfig(items: RecurringExpenseConfigI
     if (new Set(items.map(item=>item.id)).size!==items.length) throw new OperationalError('Pos rutin duplikat.',400);
     const [categories, accounts] = await Promise.all([getExpenseCategories(run),getAccounts(run)]);
     const next = items.map(item=>{
-      const category = categories.find(entry=>entry.id===item.categoryId) || categories.find(entry=>entry.name.toLowerCase()===item.categoryName?.toLowerCase());
+      const category = recurringCategory(categories,item);
       const old = before.items.find(entry=>entry.id===item.id);
       if ((!category || !accounts.some(account=>account.id===item.accountId)) && (!old || old.categoryId!==item.categoryId || old.accountId!==item.accountId)) {
         throw new OperationalError('Pilih rekening dan kategori yang tersedia.',400);
       }
-      return {...item,categoryId:category?.id || item.categoryId,categoryName:category?.name || item.categoryName};
+      return {...item,categoryId:category?.id || item.categoryId,categoryName:category?.name || item.categoryName,
+        expensePurpose:item.expensePurpose ?? old?.expensePurpose};
     });
     await putCashSetting(run,configKey,next,'Rencana pengeluaran rutin');
     await operationalAudit(run,actor,'expense.recurring.configure','RECURRING_EXPENSE','recurring-config',{count:next.length,active:next.filter(item=>item.isActive).length});
@@ -319,24 +361,46 @@ export async function saveRecurringExpensesConfig(items: RecurringExpenseConfigI
 }
 
 async function recurringRows(run: Query, items: RecurringExpenseConfigItem[], month: string): Promise<RecurringPreviewRow[]> {
+  const scheduled = items.filter(item=>item.isActive && (!item.frequency || item.frequency==='MONTHLY' || item.executionMonth===Number(month.slice(5))))
+    .map(item=>({
+      item,
+      id: `exp-r-${hash(item.id+'|'+month).slice(0,32)}`,
+      title: `${item.title} (Bulan ${month})`,
+      date: scheduledExpenseDate(month,item.executionDay),
+    }));
+  if (!scheduled.length) return [];
+
   const [start,end] = monthBounds(month);
+  type ExistingExpense = {id:string;title:string;category_id:string|null;details_json:string|null};
   const [existing,accounts,categories] = await Promise.all([
-    run<{id:string;title:string}>('SELECT id,title FROM expenses WHERE expense_date>=? AND expense_date<? ORDER BY id',[start,end]),
+    run<ExistingExpense>(`SELECT e.id,e.title,e.category_id,s.value AS details_json FROM expenses e
+      LEFT JOIN settings s ON s.key=('cash-expense:' || e.id)
+      WHERE e.id IN (${scheduled.map(()=>'?').join(',')}) OR (e.expense_date>=? AND e.expense_date<?)
+      ORDER BY e.id`,[...scheduled.map(entry=>entry.id),start,end]),
     getAccounts(run),getExpenseCategories(run),
   ]);
+  const byId = new Map(existing.map(row=>[row.id,row]));
+  const legacyByTitle = new Map<string,ExistingExpense>();
+  for (const row of existing) {
+    const title = row.title.trim().toLowerCase();
+    if (!isRecurringExpense(row.id) && !parseExpenseDetails(row.details_json).recurringId && !legacyByTitle.has(title)) {
+      legacyByTitle.set(title,row);
+    }
+  }
+  const categoriesById = new Map(categories.map(category=>[category.id,category]));
   const accountNames = new Map(accounts.map(account=>[account.id,account.name]));
   const today = jakartaDate();
-  return items.filter(item=>item.isActive && (!(item.frequency && item.frequency!=='MONTHLY') || item.executionMonth===Number(month.slice(5))))
-    .map(item=>{
-      const id = `exp-r-${hash(item.id+'|'+month).slice(0,32)}`;
-      const title = `${item.title} (Bulan ${month})`;
-      const date = scheduledExpenseDate(month,item.executionDay);
-      const already = existing.find(row=>row.id===id || row.title.trim().toLowerCase()===title.toLowerCase());
-      const accountName = accountNames.get(item.accountId);
-      const category = categories.some(row=>row.id===item.categoryId || row.name.toLowerCase()===item.categoryName?.toLowerCase());
-      return {id,itemId:item.id,title,amount:item.amount,accountName:accountName || 'Rekening tidak aktif',date,
-        state:already?'BOOKED':!accountName||!category?'UNAVAILABLE':date>today?'NOT_DUE':'READY',expenseId:already?.id};
-    });
+  return scheduled.map(({item,id,title,date})=>{
+    const already = byId.get(id) || legacyByTitle.get(title.toLowerCase());
+    const accountName = accountNames.get(item.accountId);
+    const category = recurringCategory(categories,item);
+    const recordedCategory = already?.category_id ? categoriesById.get(already.category_id) : undefined;
+    const {expensePurpose} = classifyExpense(already
+      ? {expenseId:already.id,detailsJson:already.details_json,categoryCode:recordedCategory?.code,categoryName:recordedCategory?.name,title:already.title}
+      : {details:{expensePurpose:item.expensePurpose},categoryCode:category?.code,categoryName:category?.name || item.categoryName,title:item.title});
+    return {id,itemId:item.id,title,amount:item.amount,accountName:accountName || 'Rekening tidak aktif',date,
+      state:already?'BOOKED':!accountName||!category?'UNAVAILABLE':date>today?'NOT_DUE':'READY',expenseId:already?.id,expensePurpose};
+  });
 }
 
 export async function previewRecurringExpenses(month: string, run: Query = query, config?: Awaited<ReturnType<typeof getRecurringExpensesConfig>>) {
@@ -359,7 +423,7 @@ export async function postRecurringExpenses(month: string, itemIds: string[], ex
     const created = [];
     for (const {row,item} of planned) {
       created.push(await insertExpense(run,lock,actor,{categoryId:item.categoryId,categoryName:item.categoryName,accountId:item.accountId,
-        title:row.title,amount:row.amount,expenseDate:row.date,description:item.description,vendor:item.vendor},
+        title:row.title,amount:row.amount,expenseDate:row.date,description:item.description,vendor:item.vendor,expensePurpose:row.expensePurpose},
         {recurringId:item.id,recurringMonth:month},row.id));
     }
     return {ids:created.map(item=>item.id),count:created.length,total:rounded(planned.reduce((sum,{row})=>sum+row.amount,0))};

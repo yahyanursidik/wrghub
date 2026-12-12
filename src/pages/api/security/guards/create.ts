@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { recordAuditLog } from '../../../../services/audit.service';
 
@@ -7,6 +8,7 @@ const guardSchema = z.object({
   nip: z.string().optional(),
   fullName: z.string().min(2),
   role: z.string().default('Anggota Jaga Pos'),
+  dutyCategory: z.enum(['KEAMANAN_MURNI','KEAMANAN_KEBERSIHAN','KEBERSIHAN_TAMAN','TEKNISI_FASUM']).default('KEAMANAN_MURNI'),
   team: z.string().default('Regu A - Garuda'),
   phone: z.string().min(6),
   emergencyContact: z.string().optional(),
@@ -26,17 +28,18 @@ export const POST: APIRoute = async ({ request }) => {
     const body = await request.json();
     const validated = guardSchema.parse(body);
 
-    const guardId = validated.id || `SEC-${Math.floor(100 + Math.random() * 900)}`;
+    const guardId = validated.id || `SEC-${randomUUID()}`;
     const newGuard = {
       id: guardId,
       nip: validated.nip || `SEC.2026.${Math.floor(1000 + Math.random() * 9000)}`,
       fullName: validated.fullName,
       role: validated.role,
+      dutyCategory: validated.dutyCategory,
       team: validated.team,
       phone: validated.phone,
       emergencyContact: validated.emergencyContact || '-',
       certification: validated.certification,
-      regNumber: validated.regNumber || `POL-REG-${Math.floor(100000 + Math.random() * 900000)}`,
+      regNumber: validated.regNumber || '',
       assignedPost: validated.assignedPost,
       shift: validated.shift,
       salary: validated.salary,
@@ -57,6 +60,7 @@ export const POST: APIRoute = async ({ request }) => {
           nip: newGuard.nip,
           name: newGuard.fullName,
           role: newGuard.role,
+          dutyCategory: newGuard.dutyCategory,
           team: newGuard.team,
           post: newGuard.assignedPost,
           status: newGuard.status,

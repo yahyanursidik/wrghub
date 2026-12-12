@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import type { UserRole } from '../../types/auth';
+import React, { useState, useEffect } from 'react';
 import {
   Building2,
   ShieldCheck,
@@ -28,7 +27,6 @@ import {
   ShieldAlert,
   Car,
   UserPlus,
-  Send,
   LockKeyhole,
   Info,
   Server,
@@ -36,10 +34,12 @@ import {
   ChevronRight,
   Smartphone
 } from 'lucide-react';
-import { formatRupiah } from '../../lib/format';
 import { ResidentWelcomeLoginGate } from './ResidentWelcomeLoginGate';
+import { ModalDialog } from '../shared/ModalDialog';
 
-export type LoginSubTab = 'portal_login' | 'resident_register' | 'guard_terminal' | 'security_faq';
+const loginSubTabs = ['portal_login','resident_register','guard_terminal','security_faq'] as const;
+export type LoginSubTab = typeof loginSubTabs[number];
+export const readLoginSubTab = (value:string|null):LoginSubTab => loginSubTabs.find(tab=>tab===value) ?? 'portal_login';
 export type PortalType = 'resident' | 'admin' | 'security';
 
 interface UnifiedLoginViewProps {
@@ -58,26 +58,19 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
   const residentDestination = residentDuesMonth ? '/warga?'+new URLSearchParams({tab:'iuran',month:residentDuesMonth}) :
     residentComplaint ? '/warga?tab=info&info=complaints' : undefined;
   // Navigation State
-  const [activeTab, setActiveTab] = useState<LoginSubTab>(() => {
-    if (typeof window !== 'undefined') {
-      const urlParams = new URLSearchParams(window.location.search);
-      const tabParam = urlParams.get('tab') as LoginSubTab;
-      if (['portal_login', 'resident_register', 'guard_terminal', 'security_faq'].includes(tabParam)) {
-        return tabParam;
-      }
-    }
-    return initialTab === ('accounts_directory' as any) ? 'portal_login' : initialTab;
-  });
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   const [activePortal, setActivePortal] = useState<PortalType>(initialPortal);
 
   // Sync tab with URL without reload
   const handleTabChange = (tab: LoginSubTab) => {
     setActiveTab(tab);
+    setErrorMsg('');
+    setSuccessMsg('');
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', tab);
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(window.history.state, '', url);
     }
   };
 
@@ -85,7 +78,6 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [isCapsLockOn, setIsCapsLockOn] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -112,15 +104,19 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
   const [regNumber, setRegNumber] = useState('01');
   const [regFullName, setRegFullName] = useState('');
   const [regPhone, setRegPhone] = useState('');
-  const [regEmail, setRegEmail] = useState('');
   const [regVehiclePlate, setRegVehiclePlate] = useState('');
   const [regMembersCount, setRegMembersCount] = useState('4');
   const [regNotes, setRegNotes] = useState('');
-  const [regSubmitting, setRegSubmitting] = useState(false);
-  const [regSuccessModal, setRegSuccessModal] = useState(false);
+  const [showRegistrationReview, setShowRegistrationReview] = useState(false);
+  const registrationDraft = [
+    'Permohonan hunian WargaHub', `Nama: ${regFullName.trim()}`, `Unit: ${regBlock}-${regNumber}`,
+    `Status: ${regOwnership}`, `WhatsApp: ${regPhone.trim()}`, `Jumlah anggota: ${regMembersCount}`,
+    regVehiclePlate.trim() && `Kendaraan: ${regVehiclePlate.trim()}`, regNotes.trim() && `Catatan: ${regNotes.trim()}`,
+  ].filter(Boolean).join('\n');
 
   // Live Digital Clock
   useEffect(() => {
+    if (activePortal === 'admin' || (activePortal === 'resident' && activeTab === 'portal_login')) return;
     const updateTime = () => {
       const now = new Date();
       setCurrentTime(
@@ -128,6 +124,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
+          timeZone: 'Asia/Jakarta',
           timeZoneName: 'short'
         })
       );
@@ -135,7 +132,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [activePortal,activeTab]);
 
   // Check saved portal settings & guards
   useEffect(() => {
@@ -175,6 +172,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
   // Perform Authentication
   const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (loading) return;
     if (!identifier || !password) {
       setErrorMsg('Harap masukkan username / nomor rumah dan password.');
       return;
@@ -204,7 +202,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
 
       setSuccessMsg(data.data?.message || 'Otorisasi Berhasil! Mengalihkan...');
       if (typeof window !== 'undefined' && data.data?.user) {
-        localStorage.setItem('wargahub_user', JSON.stringify(data.data.user));
+        try { localStorage.setItem('wargahub_user', JSON.stringify(data.data.user)); } catch {}
         window.dispatchEvent(new CustomEvent('wargahub_user_changed', { detail: data.data.user }));
       }
 
@@ -263,7 +261,7 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
             ...data.data.user,
             fullName: selectedGuard || data.data.user.fullName
           };
-          localStorage.setItem('wargahub_user', JSON.stringify(userObj));
+          try { localStorage.setItem('wargahub_user', JSON.stringify(userObj)); } catch {}
           window.dispatchEvent(new CustomEvent('wargahub_user_changed', { detail: userObj }));
         }
         setSuccessMsg(`Otorisasi PIN Berhasil! Selamat bertugas, ${selectedGuard}.`);
@@ -284,13 +282,13 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
   // Handle Resident Onboarding Submit
   const handleResidentRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regFullName || !regPhone) {
+    if (!regFullName.trim() || !regPhone.trim()) {
       setErrorMsg('Nama Lengkap dan Nomor WhatsApp wajib diisi.');
       return;
     }
     setErrorMsg('');
     setSuccessMsg('');
-    setRegSuccessModal(true);
+    setShowRegistrationReview(true);
   };
 
   // =========================================================================
@@ -422,18 +420,6 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                     ⚠️ Caps Lock sedang aktif
                   </p>
                 )}
-              </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <label className="flex items-center gap-2 cursor-pointer select-none text-ink-muted hover:text-ink">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded-sm border-border text-primary-600 focus:ring-primary-500 w-3.5 h-3.5"
-                  />
-                  <span>Ingat sesi saya di perangkat ini</span>
-                </label>
               </div>
 
               <button
@@ -847,23 +833,6 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                     )}
                   </div>
 
-                  {/* Remember Me & Privacy Note */}
-                  <div className="flex items-center justify-between pt-1">
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={rememberMe}
-                        onChange={(e) => setRememberMe(e.target.checked)}
-                        className="w-4 h-4 rounded-sm border-border text-primary-600 focus:ring-primary-500"
-                      />
-                      <span className="text-xs text-ink-muted font-medium">Ingat saya di perangkat ini</span>
-                    </label>
-                    <span className="text-[11px] text-ink-muted font-mono flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-emerald-600" />
-                      SSL 256-Bit
-                    </span>
-                  </div>
-
                   {/* Submit Button */}
                   <button
                     type="submit"
@@ -1057,23 +1026,15 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
                   <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-900 leading-relaxed flex items-start gap-2">
                     <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                     <span>
-                      Data pendaftaran Anda akan diverifikasi oleh Sekretaris RT dalam waktu maksimal 1x24 jam. Kredensial akun resmi akan dikirimkan otomatis via WhatsApp.
+                      Isi data untuk menyiapkan permohonan hunian. Setelah meninjaunya, sampaikan permohonan kepada pengurus.
                     </span>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={regSubmitting}
-                    className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 text-white font-bold rounded-2xl shadow-xs transition-all flex items-center justify-center gap-2"
+                    className="btn-primary inline-flex min-h-11 w-full items-center justify-center gap-2"
                   >
-                    {regSubmitting ? (
-                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <>
-                        <Send className="w-4 h-4" />
-                        <span>Kirimkan Formulir Pendaftaran Warga</span>
-                      </>
-                    )}
+                    Tinjau permohonan
                   </button>
                 </form>
               </div>
@@ -1374,55 +1335,27 @@ export const UnifiedLoginView: React.FC<UnifiedLoginViewProps> = ({
         </p>
       </footer>
 
-      {/* ========================================================================= */}
-
-      {/* ========================================================================= */}
-      {/* MODAL 2: REGISTRATION SUCCESS CONFIRMATION                                */}
-      {/* ========================================================================= */}
-      {regSuccessModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-surface rounded-3xl p-6 sm:p-8 max-w-md w-full border border-border shadow-2xl space-y-5 text-center">
-            <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-10 h-10" />
-            </div>
-
-            <div className="space-y-1">
-              <h3 className="font-semibold text-xl text-ink">Tinjau permohonan hunian</h3>
-              <p className="text-xs text-ink-muted">
-                Permohonan <span className="font-bold text-ink">{regFullName}</span> untuk <span className="font-bold text-primary-700">Blok {regBlock} No. {regNumber}</span> belum dikirim atau disimpan. Salin data ini dan sampaikan kepada pengurus.
-              </p>
-            </div>
-
-            <div className="p-4 bg-canvas rounded-2xl border border-border text-left text-xs space-y-1.5">
-              <span className="font-bold text-ink block text-[11px] uppercase tracking-wider">Tahapan Selanjutnya:</span>
-              <p className="text-ink-muted text-[11px]">
-                Pengurus akan memeriksa data hunian dan menghubungi Anda di <span className="font-mono font-bold text-ink">{regPhone}</span> setelah menerima permohonan.
-              </p>
-              <p className="text-ink-muted text-[11px]">
-                Akun hanya aktif setelah pengurus menyelesaikan verifikasi. Formulir ini tidak membuat akun otomatis.
-              </p>
-            </div>
-
-            <button type="button" className="w-full py-3 bg-primary-50 text-primary-700 font-semibold rounded-xl" onClick={async () => {
+      <ModalDialog open={showRegistrationReview} onClose={()=>setShowRegistrationReview(false)} label="Tinjau permohonan hunian"
+        className="w-[min(28rem,calc(100vw-2rem))]">
+        <div className="grid gap-3 p-5 sm:p-6">
+          <h3 className="text-xl font-bold text-ink">Tinjau permohonan hunian</h3>
+          <p className="text-sm text-ink-muted">Salin permohonan ini dan sampaikan kepada pengurus untuk verifikasi.</p>
+          <label className="grid gap-1 text-sm font-semibold">Isi permohonan
+            <textarea rows={7} value={registrationDraft} readOnly onFocus={event=>event.currentTarget.select()}
+              className="w-full rounded-lg border border-border bg-canvas p-3 text-sm font-normal text-ink"/>
+          </label>
+          {successMsg && <p role="status" className="text-sm text-ink-muted">{successMsg}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-primary min-h-11" onClick={async()=>{
               try {
-                await navigator.clipboard.writeText(`Permohonan hunian WargaHub\nNama: ${regFullName}\nUnit: ${regBlock}-${regNumber}\nStatus: ${regOwnership}\nWhatsApp: ${regPhone}\nEmail: ${regEmail}\nJumlah anggota: ${regMembersCount}\nKendaraan: ${regVehiclePlate}\nCatatan: ${regNotes}`);
-                setSuccessMsg('Data permohonan disalin. Kirimkan kepada pengurus.');
-              } catch { setSuccessMsg('Belum bisa menyalin. Salin rincian permohonan secara manual.'); }
+                await navigator.clipboard.writeText(registrationDraft);
+                setSuccessMsg('Permohonan disalin.');
+              } catch {setSuccessMsg('Salin teks dari kolom isi permohonan.');}
             }}>Salin permohonan</button>
-            {successMsg && <p role="status" className="text-sm text-ink-muted">{successMsg}</p>}
-            <button
-              type="button"
-              onClick={() => {
-                setRegSuccessModal(false);
-                handleTabChange('portal_login');
-              }}
-              className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
-            >
-              Kembali ke Halaman Masuk
-            </button>
+            <button type="button" className="btn-secondary min-h-11" onClick={()=>setShowRegistrationReview(false)}>Kembali ke formulir</button>
           </div>
         </div>
-      )}
+      </ModalDialog>
     </div>
   );
 };

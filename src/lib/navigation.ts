@@ -30,7 +30,7 @@ const leaders: UserRole[] = ['SUPER_ADMIN', 'CHAIRMAN'];
 // not a substitute for authorization on the server.
 export const adminNavigation: NavigationGroup[] = [
   { label: 'Warga', items: [
-    { label: 'Rumah & warga', href: '/admin/properties', icon: Home, description: 'Rumah, penghuni, kendaraan dan izin renovasi', keywords: 'kavling kavling penghuni pemilik kendaraan rfid utilitas', roles: residents },
+    { label: 'Rumah & warga', href: '/admin/properties', icon: Home, description: 'Rumah, penghuni, kendaraan dan izin renovasi', keywords: 'kavling penghuni pemilik kendaraan rfid utilitas', roles: residents },
     { label: 'Akun warga', href: '/admin/passwords', icon: KeyRound, description: 'Kelola akun dan kata sandi warga', keywords: 'password pin akses', roles: residents },
   ] },
   { label: 'Keuangan', items: [
@@ -73,8 +73,12 @@ export function navigationForRole(role: UserRole): NavigationGroup[] {
   })).filter(group => group.items.length > 0);
 }
 
+export function navigationPath(href: string): string {
+  return href.split(/[?#]/,1)[0].replace(/\/$/, '');
+}
+
 export function isNavigationActive(href: string, currentPath: string): boolean {
-  return href.split('?')[0].replace(/\/$/, '') === currentPath.split('?')[0].replace(/\/$/, '');
+  return navigationPath(href) === navigationPath(currentPath);
 }
 
 export function pageContext(path: string) {

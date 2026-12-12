@@ -749,19 +749,20 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
       color: 'border-blue-200 bg-blue-50/40 text-blue-900',
       items: [
         { title: 'Input Rumah & Spesifikasi Teknis', url: '/admin/properties', desc: 'Tambah/edit data unit rumah, luas tanah/bangunan, status hunian, daya PLN.', icon: Building },
-        { title: 'Input Anggota Keluarga & Penghuni', url: '/admin/properties?tab=occupants', desc: 'Tambah/edit/hapus data KK, NIK, hubungan keluarga, status tinggal.', icon: Users },
+        { title: 'Input Anggota Keluarga & Penghuni', url: '/admin/properties?tab=residents', desc: 'Kelola data KK, NIK, hubungan keluarga, dan status tinggal.', icon: Users },
         { title: 'Input Kendaraan & Kartu Akses RFID', url: '/admin/properties?tab=vehicles', desc: 'Daftarkan mobil, motor, plat nomor, nomor seri RFID pass gerbang.', icon: Car },
-        { title: 'Input Izin Renovasi & Utilitas', url: '/admin/properties?tab=permits', desc: 'Catat izin renovasi bangunan, uang jaminan, serta meteran air/listrik.', icon: Wrench },
+        { title: 'Izin renovasi', url: '/admin/properties?tab=permits', desc: 'Catat izin renovasi bangunan dan uang jaminan.', icon: Wrench },
+        { title: 'Data utilitas rumah', url: '/admin/properties?tab=analytics', desc: 'Catat meteran air dan listrik rumah.', icon: Zap },
       ]
     },
     {
       category: 'KEUANGAN, IURAN & KASBON',
       color: 'border-emerald-200 bg-emerald-50/40 text-emerald-900',
       items: [
-        { title: '🏛️ Atur Rekening Master Kas Paguyuban', url: '/admin/settings?tab=finances#bank-account', desc: 'Setting nomor rekening kas resmi yang otomatis tampil di seluruh modul & laporan.', icon: CreditCard },
-        { title: 'Terbitkan Tagihan Iuran Bulanan (Billing)', url: '/admin/billing', desc: 'Generate invoice iuran bulanan per unit atau massal seluruh rumah warga.', icon: Receipt },
+        { title: 'Kelola rekening kas', url: '/admin/ledger?tab=accounts_manage', desc: 'Atur rekening penerima iuran dan rekening kas lainnya.', icon: CreditCard },
+        { title: 'Terbitkan tagihan bulanan', url: '/admin/billing?tab=batch', desc: 'Tinjau dan terbitkan tagihan untuk rumah yang dipilih.', icon: Receipt },
         { title: 'Input Pembayaran & Verifikasi Transfer/QRIS', url: '/admin/payments', desc: 'Verifikasi setoran iuran warga, catat pembayaran tunai/manual & cetak kuitansi.', icon: CreditCard },
-        { title: 'Input Pengeluaran Operasional Kas', url: '/admin/expenses', desc: 'Catat voucher belanja, kuitansi keluar kas, dan upload bukti transfer belanja.', icon: DollarSign },
+        { title: 'Catat pengeluaran', url: '/admin/expenses', desc: 'Catat belanja, pilih jenis dan pos laporan, lalu lampirkan bukti.', icon: DollarSign },
         { title: 'Input Kasbon & Gaji Awal Staf', url: '/admin/staff-loans', desc: 'Kelola kasbon satpam/kebersihan, jadwal cicilan potong gaji, dan cetak slip kasbon.', icon: DollarSign },
         { title: 'Input Jurnal Buku Kas Umum (Ledger)', url: '/admin/ledger', desc: 'Catat debit/kredit manual kas paguyuban dan rekonsiliasi saldo bank.', icon: Wallet },
       ]
@@ -801,13 +802,10 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-black text-ink flex items-center gap-2">
-              <Settings className="w-6 h-6 text-primary-600" />
-              Pusat Pengaturan, Branding & Direktori Sistem
+            <h1 className="text-2xl font-bold text-ink flex items-center gap-2">
+              <Settings className="size-6 text-primary-600" aria-hidden="true" />
+              Pengaturan komplek
             </h1>
-            <span className="px-2.5 py-0.5 bg-primary-100 text-primary-900 font-black text-xs rounded-full border border-primary-300">
-              Master Configuration
-            </span>
           </div>
           <p className="text-xs text-ink-muted mt-1">
             Konfigurasi kustomisasi judul & sub-judul sistem, identitas perumahan, tarif iuran bulanan, rekening kas & bank paguyuban, keamanan satpam, dan panduan form input.
@@ -822,17 +820,7 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
         )}
       </div>
 
-      {/* 4 Summary Metric KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        <div className="p-4 bg-surface rounded-2xl border border-border shadow-xs">
-          <span className="text-[11px] text-ink-muted font-bold block">Status Sistem</span>
-          <p className="text-lg font-black text-emerald-700 mt-1 flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>100% Aktif & Siap</span>
-          </p>
-          <span className="text-[10px] text-emerald-600 font-bold">Terhubung Database Neon DB</span>
-        </div>
-
+      <div className="grid grid-cols-2 gap-3 text-xs [&>div:first-child]:col-span-2 sm:grid-cols-3 sm:[&>div:first-child]:col-span-1">
         <div className="p-4 bg-surface rounded-2xl border border-border shadow-xs">
           <span className="text-[11px] text-ink-muted font-bold block">Rekening Kas Utama</span>
           <p className="text-base font-black text-primary-700 mt-1 truncate">
@@ -1256,8 +1244,19 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
             </div>
           </div>
 
-          {/* ================= SECTION KHUSUS GRAND SARIWANGI: 6 KOMPONEN PENGELUARAN RIIL ================= */}
-          <div className="p-6 bg-surface rounded-3xl border border-border shadow-card space-y-5">
+          <section className="grid gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-6" aria-labelledby="public-report-settings-heading">
+            <h3 id="public-report-settings-heading" className="text-sm font-bold">Pengeluaran dan laporan warga</h3>
+            <p className="text-sm text-ink-muted">Catat jenis dan pos dari menu Pengeluaran. Laporan warga memakai transaksi yang sudah masuk Buku Kas.</p>
+            <div className="flex flex-wrap gap-2">
+              <a href="/admin/expenses" className="btn-primary inline-flex min-h-11 items-center">Kelola pengeluaran</a>
+              <a href="/admin/budget" className="btn-secondary inline-flex min-h-11 items-center">Kelola anggaran</a>
+              <a href="/transparency" className="btn-secondary inline-flex min-h-11 items-center">Laporan warga</a>
+            </div>
+          </section>
+
+          <details className="rounded-2xl border border-border bg-surface">
+            <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold hover:bg-canvas">Catatan anggaran lama di perangkat ini</summary>
+            <div className="space-y-5 px-4 pb-4 sm:px-6 sm:pb-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
@@ -1265,13 +1264,10 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-black text-sm text-ink">6 Komponen Pos Alokasi Pengeluaran Riil Kas</h3>
-                    <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full border border-emerald-300 shadow-2xs">
-                      Khusus Komplek Grand Sariwangi
-                    </span>
+                    <h3 className="font-bold text-sm text-ink">Referensi anggaran Grand Sariwangi</h3>
                   </div>
                   <p className="text-ink-muted text-[11px] mt-0.5">
-                    Master pos beban kas operasional bulanan yang ditampilkan pada Laporan Transparansi Warga (<a href="/transparency" target="_blank" className="text-primary-600 underline font-semibold">/transparency</a>) & Modul Pengeluaran Kas (<a href="/admin/expenses" target="_blank" className="text-primary-600 underline font-semibold">/admin/expenses</a>).
+                    Catatan referensi ini tersimpan di browser perangkat ini.
                   </p>
                 </div>
               </div>
@@ -1308,7 +1304,6 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100/70 px-2 py-0.5 rounded-sm border border-emerald-200">
                     AKUMULASI ANGGARAN RUTIN BULANAN
                   </span>
-                  <span className="text-[11px] font-bold text-ink-muted">6 Pos Resmi</span>
                 </div>
                 <p className="text-xs text-emerald-950 font-bold">
                   Total anggaran operasional rutin: <strong>{formatRupiah(totalExpenseBudget)} / bulan</strong>
@@ -1417,19 +1412,8 @@ export const SettingsManager: React.FC<SettingsManagerProps> = ({
               ))}
             </div>
 
-            {/* Explanatory Info Card */}
-            <div className="p-3.5 bg-emerald-50/60 rounded-2xl border border-emerald-200/80 flex items-start gap-2.5 text-[11px] text-emerald-950">
-              <Info className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div className="leading-relaxed space-y-1">
-                <p>
-                  <strong>Sinkronisasi Otomatis Transparansi & Pengeluaran:</strong> Keenam komponen pos di atas telah tersinkronisasi dengan master kategori database Neon DB (<code>expense_categories</code>). Setiap kali bendahara mencatat pengeluaran di <strong>/admin/expenses</strong> dengan salah satu pos ini, transaksi langsung tampil di <strong>Laporan Transparansi Warga (/transparency)</strong> lengkap dengan nota kuitansi dan persentase alokasinya.
-                </p>
-                <p className="text-emerald-900 font-medium">
-                  💡 <strong>Fleksibilitas Saldo Kas Berjalan:</strong> Pos <strong>Dana Kesehatan Satpam</strong> (pagu referensi Rp 100.000) dan <strong>Dana Tak Terduga</strong> bersifat dinamis/fluktuatif (kadang kurang atau lebih dari pagu). Pengeluaran kebutuhan medis obat/vitamin dan dana dadakan darurat/acara dapat ditalangi langsung dari akumulasi <strong>Saldo Akhir Kas Berjalan</strong> komplek.
-                </p>
-              </div>
             </div>
-          </div>
+          </details>
 
           <div className="p-4 bg-surface rounded-3xl border border-border shadow-card flex items-center justify-end">
             <button

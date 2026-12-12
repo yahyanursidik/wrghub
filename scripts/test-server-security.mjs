@@ -14,6 +14,12 @@ const call = async (route, { cookie, body, method = body ? 'POST' : 'GET', origi
   return { response, status: response.status, data, text, cookie: response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ') };
 };
 const login = async (username, password = process.env.UI_TEST_PASSWORD) => call('/api/auth/login', { body: { identifier: username, password } });
+const health = await call('/api/health');
+assert.equal(health.status, 200);
+assert.equal(health.data.database.provider, 'SQLite');
+assert.equal(health.data.database.status, 'CONNECTED_HEALTHY');
+assert.ok(health.data.database.tablesRegistered > 0);
+assert.equal(health.response.headers.get('cache-control'), 'no-store');
 assert.equal((await call('/admin')).status, 302);
 assert.equal((await call('/api/users')).status, 401);
 assert.equal((await call('/api/ledger/transfer', { body: {} })).status, 401);
@@ -40,6 +46,13 @@ assert.equal(properties.data.length, 2);
 assert.ok(properties.data.every(property => property.notes === `fixture:${process.env.UI_TEST_FIXTURE_ID}`), 'Fixture marker did not match; refusing mutations.');
 const security = await login('ui_security');
 assert.equal(security.status, 200);
+const guard = await call('/api/security/guards/create', { cookie:security.cookie, body:{
+  fullName:'Petugas fiktif uji',phone:'0800000000',dutyCategory:'TEKNISI_FASUM',
+} });
+assert.equal(guard.status,201);
+assert.match(guard.data.data.id,/^SEC-[0-9a-f-]{36}$/);
+assert.equal(guard.data.data.dutyCategory,'TEKNISI_FASUM');
+assert.equal(guard.data.data.regNumber,'');
 assert.equal((await call('/api/ledger', { cookie: security.cookie })).status, 403);
 assert.equal((await call('/api/security/verify-pass', { cookie: security.cookie, body:{} })).status, 400);
 const securityDashboard = await call('/admin', { cookie: security.cookie });

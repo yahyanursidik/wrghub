@@ -3,6 +3,8 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDownToLine, ArrowUpRight, ClipboardList, FileMinus, Hammer, HeartHandshake, Plus, Repeat, Search, Wallet } from 'lucide-react';
 import { downloadFinanceCsv, financeDate, financePath, jakartaDate } from '../../lib/billing-data';
 import { aidTypes, cashRupiah, financeMonthPattern, projectStatuses, projectTypes, proofMaxBytes, proofMimes, type ExpenseCategory, type ExpenseRow, type ExpenseTab, type FacilityProject, type RecurringExpenseConfigItem } from '../../lib/cash-data';
+import { expenseNatureLabel, expenseNatures, expensePurposes, isRecurringExpense } from '../../lib/expense-classification';
+import { publicReportPath } from '../../lib/transparency-data';
 import type { FinanceAccount } from '../../services/finance.service';
 import { FinanceDialog, FinanceEmpty, FinanceHeader, FinancePager, FinanceStatus, FinanceSummary, FinanceTabLinks, financeButton, financeField, financePost, financePrimary } from './FinanceWorkspace';
 import { RecurringExpensesManager } from './RecurringExpensesManager';
@@ -16,12 +18,16 @@ const tabs = [
   {id:'fasum_projects',label:'Proyek fasum',icon:Hammer},
 ] as const;
 const pageSize = 12;
-const noticeLabels:Record<string,string> = {expense:'Pengeluaran tersimpan.',project:'Proyek tersimpan.',book:'Pengeluaran dibukukan.',cancel:'Pengeluaran dibatalkan.',category:'Kategori tersimpan.'};
+const natureBreakdown = [
+  ...Object.entries(expenseNatures),
+  ['UNCLASSIFIED',expenseNatureLabel('UNCLASSIFIED')],
+] as const;
+const noticeLabels:Record<string,string> = {expense:'Pengeluaran tersimpan.',project:'Proyek tersimpan.',book:'Pengeluaran dibukukan.',cancel:'Pengeluaran dibatalkan.',category:'Kategori tersimpan.',classification:'Jenis dan pos tersimpan.'};
 const cellLink = 'inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-800 hover:underline';
 const get = (data:FormData,key:string) => String(data.get(key) || '').trim();
 const money = (data:FormData,key:string) => Number(get(data,key));
 type Form = {type:'expense'|'social';record?:ExpenseRow;project?:FacilityProject} |
-  {type:'project';project?:FacilityProject} | {type:'book'|'cancel';record:ExpenseRow} | {type:'category'};
+  {type:'project';project?:FacilityProject} | {type:'book'|'cancel'|'classification';record:ExpenseRow} | {type:'category'};
 type Facility = {id:string;name:string};
 interface Props {
   expenses:ExpenseRow[]; accounts:FinanceAccount[]; categories:ExpenseCategory[]; projects:FacilityProject[]; facilities:Facility[];
@@ -30,6 +36,37 @@ interface Props {
 }
 function Field({label,children}:{label:string;children:ReactNode}) {
   return <label className="block min-w-0 text-sm font-semibold">{label}{children}</label>;
+}
+function ExpenseClassificationFields({record,social,preserveUnclassified=false}:{
+  record?:ExpenseRow; social:boolean; preserveUnclassified?:boolean;
+}) {
+  const recurring = record && isRecurringExpense(record.id,record.details.recurringId);
+  const unclassified = record?.expenseNature==='UNCLASSIFIED';
+  const canStayUnclassified = preserveUnclassified && unclassified;
+  const defaultNature = record ? unclassified ? '' : record.expenseNature : social ? 'NON_ROUTINE' : '';
+  return <>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {recurring ? <div>
+        <p className="text-sm font-semibold">Jenis pengeluaran</p>
+        <p className="mt-1 text-sm">Rutin · dari rencana pengeluaran</p>
+        <input name="expenseNature" type="hidden" value="ROUTINE" />
+      </div> : <Field label="Jenis pengeluaran">
+        <select className={financeField} name="expenseNature" required={!canStayUnclassified} defaultValue={defaultNature}>
+          <option value="" disabled={!canStayUnclassified}>{canStayUnclassified ? 'Belum diklasifikasikan' : 'Pilih jenis'}</option>
+          {Object.entries(expenseNatures).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+        </select>
+      </Field>}
+      {!social && <Field label="Pos laporan warga">
+        <select className={financeField} name="expensePurpose" required defaultValue={record?.expensePurpose || ''} aria-describedby="expense-purpose-help">
+          <option value="" disabled>Pilih pos</option>
+          {Object.entries(expensePurposes).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+        </select>
+      </Field>}
+    </div>
+    <p id="expense-purpose-help" className="text-sm text-ink-muted">{social
+      ? 'Bantuan kesehatan masuk ke pos Bantuan kesehatan. Identitas penerima hanya untuk pengurus.'
+      : 'Jenis dan pos muncul di laporan warga setelah transaksi dibukukan. Pilih pos Pembuangan sampah pohon/ranting untuk biaya angkut yang ditangani terpisah dari sampah dinas.'}</p>
+  </>;
 }
 async function proofInput(value:FormDataEntryValue|null,remove:boolean) {
   if (!(value instanceof File) || !value.size) return remove ? null : undefined;
@@ -48,6 +85,8 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
   const [month,setMonth] = useState(financeMonthPattern.test(initialMonth)?initialMonth:'');
   const [category,setCategory] = useState(categories.some(item=>item.id===initialCategory)?initialCategory:'');
   const [status,setStatus] = useState('');
+  const [nature,setNature] = useState('');
+  const [purpose,setPurpose] = useState('');
   const [page,setPage] = useState(1);
   const [form,setForm] = useState<Form|null>(null);
   const [error,setError] = useState('');
@@ -56,23 +95,28 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
   const exact = Boolean(initialExpense);
   const project = projects.find(item=>item.id===initialProject);
   const social = tab==='social_aid';
-  const base = expenses.filter(item=>(!social || item.details.aidType) && (!initialProject || item.details.projectId===initialProject));
+  const base = initialProject ? expenses.filter(item=>item.details.projectId===initialProject) : expenses;
+  const search = query.trim().toLowerCase();
   const rows = base.filter(item=>(!month || item.expenseDate.startsWith(month)) && (!category || item.categoryId===category) &&
-    (!status || item.status===status) && (!query.trim() || [item.title,item.categoryName,item.accountName,item.details.vendor,item.details.recipientName,item.id]
-      .some(value=>value?.toLowerCase().includes(query.trim().toLowerCase()))));
+    (!status || item.status===status) && (!nature || item.expenseNature===nature) && (!purpose || item.expensePurpose===purpose) &&
+    (!search || [item.title,item.categoryName,item.accountName,item.details.vendor,item.details.recipientName,item.id,
+      expenseNatureLabel(item.expenseNature),expensePurposes[item.expensePurpose]].some(value=>value?.toLowerCase().includes(search))));
   const booked = rows.filter(item=>item.status==='APPROVED' && item.journalMatches);
+  const bookedByNature = new Map<string,number>();
+  for (const item of booked) bookedByNature.set(item.expenseNature,(bookedByNature.get(item.expenseNature) || 0)+item.amount);
   const drafts = rows.filter(item=>item.status==='PENDING');
   const unlinked = rows.filter(item=>item.status==='APPROVED' && !item.journalMatches);
   const activeBalance = accounts.reduce((sum,item)=>sum+item.balance,0);
   const open = (value:Form)=>{setError('');setForm(value);};
   const canRecord = canWrite && accounts.length>0 && categories.length>0;
-  const filtered = Boolean(month || category || status || query);
-  const reset = ()=>{setMonth('');setCategory('');setStatus('');setQuery('');setPage(1);};
+  const filtered = Boolean(month || category || status || nature || purpose || search);
+  const reset = ()=>{setMonth('');setCategory('');setStatus('');setNature('');setPurpose('');setQuery('');setPage(1);};
   const record = form && 'record' in form ? form.record : undefined;
   const projectForm = form?.type==='project' ? form.project : undefined;
   const projectExpense = form?.type==='expense' ? form.project : undefined;
   const title = form?.type==='category' ? 'Kategori pengeluaran' : form?.type==='project' ? (projectForm?'Ubah proyek':'Proyek baru') :
     form?.type==='cancel' ? 'Batalkan pengeluaran' : form?.type==='book' ? 'Bukukan pembayaran' :
+    form?.type==='classification' ? 'Jenis dan pos pengeluaran' :
     form?.type==='social' ? (record?'Ubah bantuan sosial':'Catat bantuan sosial') : record?'Ubah pengeluaran':'Catat pengeluaran';
 
   async function submit(event:FormEvent<HTMLFormElement>) {
@@ -92,12 +136,17 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
       } else if (form.type==='book' || form.type==='cancel') {
         await financePost('/api/expenses/'+(form.type==='book'?'book':'delete'),{id:form.record.id,reason:get(data,'reason') || undefined});
         window.location.assign(expenseHref({tab:social?'social_aid':undefined,expense:form.record.id,saved:form.type}));
+      } else if (form.type==='classification') {
+        await financePost('/api/expenses/update',{id:form.record.id,
+          expenseNature:get(data,'expenseNature') || undefined,expensePurpose:get(data,'expensePurpose') || undefined});
+        window.location.assign(expenseHref({tab:social?'social_aid':undefined,expense:form.record.id,saved:'classification'}));
       } else {
         const isSocial = form.type==='social';
         const receiptFile = await proofInput(data.get('receiptFile'),data.has('removeProof'));
         const date = get(data,'expenseDate');
         const description = get(data,'description');
-        const fields = {amount:money(data,'amount'),categoryId:get(data,'categoryId'),accountId:get(data,'accountId'),receiptFile};
+        const fields = {amount:money(data,'amount'),categoryId:get(data,'categoryId'),accountId:get(data,'accountId'),receiptFile,
+          expenseNature:get(data,'expenseNature') || undefined,expensePurpose:get(data,'expensePurpose') || undefined};
         const formRecord = 'record' in form ? form.record : undefined;
         const id = formRecord?.id;
         const bookNow = get(data,'bookNow')!=='draft';
@@ -113,8 +162,8 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
   }
   function exportRows() {
     downloadFinanceCsv('pengeluaran-wargahub.csv',[
-      ['Tanggal','Pengeluaran','Kategori','Rekening','Nominal','Status','ID'],
-      ...rows.map(row=>[row.expenseDate,row.title,row.categoryName || '',row.accountName || '',row.amount,
+      ['Tanggal','Pengeluaran','Jenis pengeluaran','Pos laporan warga','Kategori','Rekening','Nominal','Status','ID'],
+      ...rows.map(row=>[row.expenseDate,row.title,expenseNatureLabel(row.expenseNature),expensePurposes[row.expensePurpose],row.categoryName || '',row.accountName || '',row.amount,
         row.status==='PENDING'?'Draf':row.status==='APPROVED'?(row.journalMatches?'Dibukukan':'Perlu cek jurnal'):row.status==='CANCELLED'?'Dibatalkan':row.status,row.id]),
     ]);
     setSaved('CSV diunduh.');
@@ -125,7 +174,7 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
     {label:'Draf',value:drafts.length,detail:unlinked.length?unlinked.length+' perlu cek jurnal':undefined,tone:'amber'},
      {label:'Saldo buku kas aktif',value:cashRupiah(activeBalance),detail:<a href={ledgerHref({tab:'accounts_manage'})} className="inline-flex min-h-8 items-center gap-1 font-semibold hover:underline">Lihat rekening <ArrowUpRight className="size-3" aria-hidden="true" /></a>,tone:'mint'},
   ]} />;
-  const filterBar = <div className="grid gap-2 border-b border-border p-3 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,1.6fr)_repeat(3,minmax(8rem,1fr))] sm:p-4">
+  const filterBar = <div className="grid gap-2 border-b border-border p-3 sm:grid-cols-2 lg:grid-cols-3 sm:p-4">
     <Field label={social?'Cari bantuan':'Cari pengeluaran'}><span className="relative block">
       <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-ink-muted" aria-hidden="true" />
       <input className={financeField+' pl-9'} value={query} onChange={event=>{setQuery(event.target.value);setPage(1);}} placeholder={social?'Nama penerima atau jenis':'Nama, kategori, atau rekening'} />
@@ -133,6 +182,15 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
     <Field label="Periode"><input className={financeField+' min-w-0'} type="month" value={month} onChange={event=>{setMonth(event.target.value);setPage(1);}} /></Field>
     <Field label="Kategori"><select className={financeField} value={category} onChange={event=>{setCategory(event.target.value);setPage(1);}}>
       <option value="">Semua kategori</option>{categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+    </select></Field>
+    <Field label="Jenis pengeluaran"><select className={financeField} value={nature} onChange={event=>{setNature(event.target.value);setPage(1);}}>
+      <option value="">Semua jenis</option>
+      {Object.entries(expenseNatures).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+      <option value="UNCLASSIFIED">{expenseNatureLabel('UNCLASSIFIED')}</option>
+    </select></Field>
+    <Field label="Pos laporan warga"><select className={financeField} value={purpose} onChange={event=>{setPurpose(event.target.value);setPage(1);}}>
+      <option value="">Semua pos</option>
+      {Object.entries(expensePurposes).map(([value,label])=><option key={value} value={value}>{label}</option>)}
     </select></Field>
     <Field label="Status"><select className={financeField} value={status} onChange={event=>{setStatus(event.target.value);setPage(1);}}>
       <option value="">Semua status</option><option value="APPROVED">Dibukukan</option><option value="PENDING">Draf</option><option value="CANCELLED">Dibatalkan</option>
@@ -142,6 +200,9 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
 
   return <section className="workspace">
     <FinanceHeader area="expenses" title="Pengeluaran" canViewPayments={canWrite}>
+      <a className={financeButton} href={month ? publicReportPath(month) : '/transparency'}>
+        Laporan warga <ArrowUpRight className="size-4" aria-hidden="true" />
+      </a>
       {canRecord && (tab==='expenses_list' || social) && <button type="button" onClick={()=>open(social?{type:'social'}:{type:'expense',project})} className={financePrimary}>
         <Plus className="size-4" aria-hidden="true" />{social?'Catat bantuan':'Catat pengeluaran'}
       </button>}
@@ -194,6 +255,17 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
         <a href={expenseHref({tab:project?'fasum_projects':tab})} className={cellLink}>{project?'Kembali ke proyek':'Lihat semua'}</a>
       </div>}
       {!exact && summary}
+      {!exact && !social && bookedByNature.size>0 && <section className="workspace-panel" aria-labelledby="booked-expense-natures">
+        <h2 id="booked-expense-natures">Pengeluaran dibukukan dalam daftar ini</h2>
+        <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {natureBreakdown.map(([key,label])=>(
+            <div key={key} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border py-2 text-sm">
+              <dt className="text-ink-muted">{label}</dt>
+              <dd className="font-bold tabular-nums">{cashRupiah(bookedByNature.get(key) || 0)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>}
       <section className="min-w-0 rounded-2xl border border-border bg-surface" aria-label={social?'Riwayat bantuan sosial':'Transaksi pengeluaran'}>
         {!exact && filterBar}
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
@@ -209,6 +281,9 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
                 <div className="min-w-0">
                   <p className="font-semibold [overflow-wrap:anywhere]">{item.title}</p>
                   <p className="mt-0.5 text-sm text-ink-muted [overflow-wrap:anywhere]">{[financeDate(item.expenseDate),item.categoryName,item.accountName].filter(Boolean).join(' · ')}</p>
+                  <p className="mt-1 text-sm text-ink-muted [overflow-wrap:anywhere]">
+                    {expenseNatureLabel(item.expenseNature)} · {expensePurposes[item.expensePurpose]}
+                  </p>
                   {item.details.recipientName && <p className="mt-1 text-sm font-medium [overflow-wrap:anywhere]">{item.details.recipientName}</p>}
                   {(item.description || item.details.memo || item.details.vendor) && <p className="mt-1 text-sm text-ink-muted [overflow-wrap:anywhere]">{[item.details.vendor,item.details.memo || item.description].filter(Boolean).join(' · ')}</p>}
                   {linkedProject && <a className={cellLink} href={expenseHref({tab:'expenses_list',project:linkedProject.id})}>Biaya proyek <ArrowUpRight className="size-4" aria-hidden="true" /></a>}
@@ -221,6 +296,7 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
                   {item.journalCount>0 && <a className={cellLink} href={ledgerHref({expense:item.id})}>Buku kas <ArrowUpRight className="size-3" aria-hidden="true" /></a>}
                   {item.payrollLinked && <a className={cellLink} href={'/admin/staff-loans?'+new URLSearchParams({tab:'repayment_history',expense:item.id})}>Potongan gaji <ArrowUpRight className="size-3" aria-hidden="true" /></a>}
                   {item.hasProof && <a className={cellLink} href={'/api/expenses/proof?'+new URLSearchParams({expense:item.id})} download rel="noreferrer" data-astro-reload>Bukti <ArrowDownToLine className="size-3" aria-hidden="true" /></a>}
+                  {canWrite && <button className={cellLink} type="button" onClick={()=>open({type:'classification',record:item})}>Jenis dan pos</button>}
                   {editable && <button className={cellLink} type="button" onClick={()=>open({type:item.details.aidType?'social':'expense',record:item})}>Ubah</button>}
                   {editable && item.status==='PENDING' && <button className={cellLink} type="button" onClick={()=>open({type:'book',record:item})}>Bukukan</button>}
                   {editable && <button className={cellLink+' !text-rose-800'} type="button" onClick={()=>open({type:'cancel',record:item})}>Batalkan</button>}
@@ -242,6 +318,10 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
           {form.type==='book' ? <p className="text-sm">Pastikan pembayaran sudah terjadi. Nominal akan dicatat sebagai kas keluar.</p> :
             <><p className="text-sm">{form.record.status==='APPROVED'?'Buku kas akan mencatat pembalikan. Riwayat transaksi tetap tersedia.':'Draf dibatalkan tanpa mengubah saldo.'}</p>
               <Field label="Alasan pembatalan"><textarea className={financeField} name="reason" required minLength={5} maxLength={500} /></Field></>}
+        </> : form.type==='classification' ? <>
+          <p className="font-semibold [overflow-wrap:anywhere]">{form.record.title}</p>
+          <p className="text-sm text-ink-muted">Perubahan diterapkan pada pengelompokan laporan. Nominal mengikuti catatan Buku Kas.</p>
+          <ExpenseClassificationFields record={form.record} social={Boolean(form.record.details.aidType)} />
         </> : form.type==='category' ? <>
           {categories.length>0 && <ul className="flex flex-wrap gap-1.5" aria-label="Kategori yang tersedia">{categories.map(item=><li key={item.id} className="rounded-full bg-primary-50 px-2.5 py-1 text-sm text-primary-900 [overflow-wrap:anywhere]">{item.name}</li>)}</ul>}
           <Field label="Nama kategori baru"><input className={financeField} name="name" minLength={2} maxLength={100} required /></Field>
@@ -263,7 +343,8 @@ export function ExpensesManager({expenses,accounts,categories,projects,facilitie
           {form.type==='social' ? <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Nama penerima (internal)"><input className={financeField} name="recipientName" required maxLength={200} defaultValue={record?.details.recipientName} /></Field>
             <Field label="Jenis bantuan"><select className={financeField} name="aidType" defaultValue={record?.details.aidType}>{Object.entries(aidTypes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></Field>
-          </div> : <Field label="Nama pengeluaran (tampil di laporan warga)"><input className={financeField} name="title" required minLength={2} maxLength={200} defaultValue={record?.title} placeholder={projectExpense?'Contoh: Termin pertama':'Contoh: Servis pompa air'} /></Field>}
+          </div> : <Field label="Nama pengeluaran"><input className={financeField} name="title" required minLength={2} maxLength={200} defaultValue={record?.title} placeholder={projectExpense?'Contoh: Termin pertama':'Contoh: Servis pompa air'} /></Field>}
+          <ExpenseClassificationFields record={record} social={form.type==='social'} preserveUnclassified />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Nominal (Rp)"><input className={financeField} name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" required defaultValue={record?.amount} /></Field>
             <Field label="Tanggal transaksi"><input className={financeField+' min-w-0'} name="expenseDate" type="date" required defaultValue={record?.expenseDate || jakartaDate()} /></Field>

@@ -494,6 +494,8 @@ const monthTiles: Record<string,[string,string]> = {
   PARTIAL:['Cicil','bg-sky-50 text-sky-900'], PENDING_VERIFICATION:['Cek','bg-sky-50 text-sky-900'],
 };
 const emptyMonths=()=>Array.from({length:12},()=>[] as BillingInvoice[]);
+const monthsWithBalance = (months: BillingInvoice[][]) =>
+  months.filter(invoices=>invoices.some(invoice=>invoiceRemaining(invoice)>0)).length;
 
 function AnnualRecap({invoices,houses,periods,today,year,canManage}: {
   invoices:BillingInvoice[];houses:FinanceHouse[];periods:BillingPeriod[];today:string;year:number;canManage:boolean;
@@ -522,17 +524,18 @@ function AnnualRecap({invoices,houses,periods,today,year,canManage}: {
         {years.map(item=><option key={item} value={item}>{item}</option>)}
       </select></label>
       <button type="button" className={financeButton} disabled={!rows.length} onClick={()=>downloadFinanceCsv('rekap-iuran-'+selectedYear+'.csv',[
-        ['Rumah','Nama',...BILLING_MONTHS,'Diterima','Sisa'],
+        ['Rumah','Nama',...BILLING_MONTHS,'Bulan belum lunas','Diterima','Sisa'],
         ...rows.map(row=>{
           const months=matrix.get(row.id) || emptyMonths();
           const records=months.flat();
           return [row.code,row.name || '',...months.map(items=>items.length?items.map(item=>invoiceState(item,today)).join(' / '):'Belum terbit'),
+            monthsWithBalance(months),
             records.filter(item=>!cancelled(item.status)).reduce((sum,item)=>sum+invoiceCollected(item),0),
             records.reduce((sum,item)=>sum+invoiceRemaining(item),0)];
         }),
       ])}><Download className="size-4" aria-hidden="true" />CSV</button>
     </div>
-    <p className="text-sm text-ink-muted">Tanda — berarti belum ada tagihan yang terbit.</p>
+    <p className="text-sm text-ink-muted">Bulan belum lunas mencakup tagihan terbit yang masih bersisa, termasuk cicilan. Tanda — berarti tagihan belum terbit.</p>
     {rows.length ? <ul className="grid min-w-0 gap-3">
       {rows.map(row=>{
         const months=matrix.get(row.id) || emptyMonths();
@@ -543,6 +546,7 @@ function AnnualRecap({invoices,houses,periods,today,year,canManage}: {
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <p className="font-bold [overflow-wrap:anywhere]">{row.code}{row.name && <span className="ml-2 text-sm font-normal text-ink-muted">{row.name}</span>}</p>
             <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm text-ink-muted">{monthsWithBalance(months)} bulan belum lunas</p>
               <p className="text-sm font-semibold tabular-nums">Sisa {formatRupiah(remaining)}</p>
               {canManage && due.length>0 && <a className="icon-button" aria-label={'Pengingat tunggakan '+row.code} href={waLink([
                 'Pengingat tunggakan iuran '+selectedYear,'Rumah '+row.code,

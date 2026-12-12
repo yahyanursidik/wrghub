@@ -9,8 +9,8 @@ import { resolveSessionPrincipal } from './services/session-principal.service';
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname.replace(/\/$/, '') || '/';
   const method = context.request.method;
-  if (path === '/admin/login') return context.redirect('/login?portal=admin', 302);
-  const privatePage = path === '/admin' || path.startsWith('/admin/') || path === '/warga' || path === '/portal';
+  const residentPage = path === '/warga' || path === '/portal';
+  const privatePage = path === '/admin' || (path.startsWith('/admin/') && path !== '/admin/login') || residentPage;
   const api = path.startsWith('/api/');
   if (path === '/api/auth/login' && method === 'POST') {
     let address = 'unavailable';
@@ -39,9 +39,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (!user?.id) {
     if (api) return Response.json({ error: { message: 'Silakan masuk untuk melanjutkan.' } }, { status: 401 });
     const month=context.url.searchParams.get('month') || '';
-    if (path==='/warga' && context.url.searchParams.get('tab')==='iuran' && financeMonthPattern.test(month))
+    if (residentPage && context.url.searchParams.get('tab')==='iuran' && financeMonthPattern.test(month))
       return context.redirect('/login?'+new URLSearchParams({portal:'resident',tujuan:'iuran',month}),302);
-    if (path==='/warga' && context.url.searchParams.get('tab')==='info' && context.url.searchParams.get('info')==='complaints')
+    if (residentPage && context.url.searchParams.get('tab')==='info' && context.url.searchParams.get('info')==='complaints')
       return context.redirect('/login?portal=resident&tujuan=aduan',302);
     return context.redirect(`/login?portal=${path.startsWith('/admin') ? 'admin' : 'resident'}`, 302);
   }

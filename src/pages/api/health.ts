@@ -1,20 +1,16 @@
 import type { APIRoute } from 'astro';
-import { neonSql } from '../../db/neon';
+import { query } from '../../db/operational-query';
 
 export const GET: APIRoute = async () => {
   const startTime = Date.now();
-  let dbStatus = 'DISCONNECTED';
-  let dbLatencyMs = 0;
-  let tableCount = 0;
+  const postgres = Boolean(process.env.DATABASE_URL);
+  const headers = {'Cache-Control':'no-store'};
 
   try {
-    if (process.env.DATABASE_URL) {
-      const dbStart = Date.now();
-      const res = await neonSql`SELECT count(*) as total FROM information_schema.tables WHERE table_schema = 'public'`;
-      dbLatencyMs = Date.now() - dbStart;
-      tableCount = Number(res[0].total);
-      dbStatus = 'CONNECTED_HEALTHY';
-    }
+    const [tables] = await query<{total:number|string}>(postgres
+      ? "SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema='public'"
+      : "SELECT COUNT(*) AS total FROM sqlite_schema WHERE type='table' AND SUBSTR(name,1,7)<>'sqlite_'");
+    const dbLatencyMs = Date.now() - startTime;
 
     const memoryUsage = process.memoryUsage();
     const uptimeSeconds = process.uptime();
@@ -28,11 +24,11 @@ export const GET: APIRoute = async () => {
         formatted: `${Math.floor(uptimeSeconds / 60)}m ${Math.floor(uptimeSeconds % 60)}s`,
       },
       database: {
-        provider: 'Neon PostgreSQL Cloud (ap-southeast-1)',
-        status: dbStatus,
+        provider: postgres ? 'PostgreSQL' : 'SQLite',
+        status: 'CONNECTED_HEALTHY',
         latencyMs: dbLatencyMs,
-        tablesRegistered: tableCount,
-        poolMode: 'Active / Pooler Enabled',
+        tablesRegistered: Number(tables.total),
+        poolMode: postgres ? 'Connection pool' : 'Local database',
       },
       server: {
         nodeVersion: process.version,
@@ -55,18 +51,12 @@ export const GET: APIRoute = async () => {
       responseTimeMs: Date.now() - startTime,
     };
 
-    return new Response(JSON.stringify(healthPayload, null, 2), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  } catch (err: any) {
-    return new Response(
-      JSON.stringify({
-        status: 'DEGRADED',
-        error: err.message,
-        timestamp: new Date().toISOString(),
-      }),
-      { status: 503, headers: { 'Content-Type': 'application/json' } }
-    );
+    return Response.json(healthPayload,{headers});
+  } catch {
+    return Response.json({
+      status:'DEGRADED',
+      error:'Basis data belum dapat diakses.',
+      timestamp:new Date().toISOString(),
+    },{status:503,headers});
   }
 };

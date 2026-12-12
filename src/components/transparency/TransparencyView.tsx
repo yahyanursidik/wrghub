@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { ArrowDownLeft, ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronLeft, ChevronRight, CircleHelp, Copy, Receipt, Share2, Wallet } from 'lucide-react';
 import { billingMonthKey, billingMonthLabel, financeDate } from '../../lib/billing-data';
 import { cashRupiah, financeMonth } from '../../lib/cash-data';
-import { PUBLIC_CSV_LIMIT, PUBLIC_JOURNAL_PAGE_SIZE, publicCashCategories, publicJournalParams, publicReportPath,
-  type PublicDuesMonth, type PublicExpenseReport, type PublicReportFilters, type PublicTransparencyData, type TransparencySubTab } from '../../lib/transparency-data';
+import { expensePurposes } from '../../lib/expense-classification';
+import { PUBLIC_CSV_LIMIT, PUBLIC_JOURNAL_PAGE_SIZE, publicCashCategories, publicExpenseNatureLabels, publicJournalParams, publicReportPath,
+  type PublicDuesArrears, type PublicDuesMonth, type PublicExpenseReport, type PublicReportFilters, type PublicTransparencyData, type TransparencySubTab } from '../../lib/transparency-data';
 import { ModalDialog } from '../shared/ModalDialog';
 
 const tabs = [
@@ -31,6 +32,23 @@ function DuesAmounts({dues}:{dues:PublicDuesMonth}) {
         <dd className={'mt-1 text-lg font-bold '+number}>{cashRupiah(amount)}</dd></div>)}
   </dl>;
 }
+function DuesArrears({arrears,periodLabel,heading:Heading}:{arrears:PublicDuesArrears;periodLabel:string;heading:'h2'|'h3'}) {
+  return <section className={panel+' grid gap-2'} aria-labelledby="dues-arrears-heading">
+    <Heading id="dues-arrears-heading" className={Heading==='h2'?'text-xl font-bold tracking-tight':'text-lg font-bold'}>Iuran belum lunas lintas bulan</Heading>
+    <p className="text-sm text-ink-muted">Tagihan sampai {periodLabel} yang masih bersisa per {financeDate(arrears.asOf)}, termasuk yang dibayar sebagian.</p>
+    {arrears.homes ? <>
+      <p className="text-sm"><strong>{arrears.homes} rumah</strong> · Sisa <strong className={number}>{cashRupiah(arrears.remaining)}</strong></p>
+      <ul className="divide-y divide-border" aria-label="Jumlah rumah menurut bulan yang belum lunas">
+        {arrears.byMonths.map(bucket=><li key={bucket.months} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-2.5 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <span className="font-semibold">{bucket.months} bulan</span>
+          <span className="text-right text-ink-muted sm:text-left">{bucket.homes} rumah</span>
+          <span className={'col-span-2 font-semibold sm:col-span-1 sm:text-right '+number}>{cashRupiah(bucket.remaining)}</span>
+        </li>)}
+      </ul>
+    </> : <p className="text-sm text-ink-muted">Tidak ada tagihan terbit dengan sisa pembayaran pada periode ini.</p>}
+    {arrears.hasUndatedPayments && <p className="text-sm text-ink-muted">Pembayaran lama yang belum memiliki tanggal mengikuti saldo pada tagihan.</p>}
+  </section>;
+}
 function ExpenseCard({report,month,periodLabel}:{report:PublicExpenseReport|null;month:string;periodLabel:string}) {
   const archived=Boolean(report && report.month!==month);
   return <article className={panel+' grid content-start gap-3'} aria-label="Pengeluaran yang dibukukan">
@@ -42,16 +60,44 @@ function ExpenseCard({report,month,periodLabel}:{report:PublicExpenseReport|null
         <p className={'text-xl font-bold text-rose-800 '+number}>{cashRupiah(report.net)}</p>
         <p className="text-xs text-ink-muted">{report.total} entri · bersih setelah pembalikan</p>
       </div>
-      <ul className="divide-y divide-border" aria-label="Rincian pengeluaran">
+      <a href="#rincian-pengeluaran" className={link+' w-fit'}>Rincian jenis dan pos</a>
+      <details className="rounded-lg border border-border px-3">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold hover:text-primary-800">Transaksi terbaru</summary>
+        <ul className="divide-y divide-border" aria-label="Rincian pengeluaran">
         {report.recent.map(row=><li key={row.reference} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2">
-          <div className="min-w-0"><p className="text-sm font-semibold [overflow-wrap:anywhere]">{publicCashCategories[row.category]}</p>
-            <p className="text-xs text-ink-muted">{financeDate(row.date)}{row.reversal?' · Pembalikan':''}</p></div>
+          <div className="min-w-0"><p className="text-sm font-semibold [overflow-wrap:anywhere]">{row.expense.expensePurpose==='OTHER'?publicCashCategories[row.category]:expensePurposes[row.expense.expensePurpose]}</p>
+            <p className="text-xs text-ink-muted">{financeDate(row.date)} · {publicExpenseNatureLabels[row.expense.expenseNature]}{row.reversal?' · Pembalikan':''}</p></div>
           <p className={'text-right text-sm font-semibold '+number}>{row.reversal?'−':''}{cashRupiah(row.amount)}</p>
         </li>)}
-      </ul>
+        </ul>
+      </details>
       <a href={publicReportPath(report.month,'public_ledger',{scope:'expenses'})} className={link+' w-fit'}>Semua pengeluaran <ArrowRight className="size-4" aria-hidden="true" /></a>
     </div>}
   </article>;
+}
+function ExpenseBreakdown({report}:{report:PublicExpenseReport}) {
+  return <section id="rincian-pengeluaran" className={panel+' scroll-mt-24'} aria-label="Jenis dan pos pengeluaran">
+    <h2 className="text-xl font-bold tracking-tight">Rincian pengeluaran {financeMonth(report.month)}</h2>
+    <p className="mt-1 text-sm text-ink-muted">Total bersih yang sama dirinci menurut jenis dan keperluan.</p>
+    <div className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-6">
+      <div>
+        <h3 className="text-base font-bold">Jenis pengeluaran</h3>
+        <dl aria-label="Jenis pengeluaran">
+          {(Object.entries(publicExpenseNatureLabels) as [keyof typeof report.byNature,string][])
+            .filter(([id])=>id!=='UNCLASSIFIED' || report.byNature[id]!==0)
+            .map(([id,label])=><CashLine key={id} label={label} amount={report.byNature[id]} />)}
+        </dl>
+      </div>
+      <div>
+        <h3 className="text-base font-bold">Pos pengeluaran</h3>
+        <dl aria-label="Pos pengeluaran">
+          {(Object.entries(expensePurposes) as [keyof typeof report.byPurpose,string][])
+            .filter(([id])=>id!=='POST_UTILITIES' || report.byPurpose[id]!==0)
+            .map(([id,label])=><CashLine key={id} label={label} amount={report.byPurpose[id]} />)}
+        </dl>
+      </div>
+    </div>
+  </section>;
 }
 export function TransparencyView({data,filters}:{data:PublicTransparencyData;filters:PublicReportFilters}) {
   const [share,setShare]=useState(false);
@@ -62,9 +108,9 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
   const path=(section:TransparencySubTab=tab,params:Record<string,string|number|undefined>={})=>publicReportPath(data.period,section,params);
   const journalParams=publicJournalParams(filters);
   const monthParams:Record<string,string>=tab==='public_ledger'?journalParams:{};
-  const dues=data.dues.at(-1)!;
-  const notPaid=dues.billed-dues.paid;
-  const unbilled=Math.max(0,data.homes-dues.billed);
+  const dues=data.dues.at(-1);
+  const arrears=data.duesArrears;
+  const unbilled=Math.max(0,data.homes-(dues?.billed ?? 0));
   const outgoingPositive=data.outgoing.reduce((sum,item)=>sum+Math.max(0,item.amount),0);
   const canDownload=data.journal.total>0 && data.journal.total<=PUBLIC_CSV_LIMIT;
   const wargaDues='/warga?'+new URLSearchParams({tab:'iuran',month:key});
@@ -89,13 +135,13 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
           <div className="min-w-0 px-1"><p className="text-xs font-medium text-ink-muted">Periode laporan</p><p className="text-base font-bold">{data.periodLabel}</p></div>
           {data.nextMonth && <a className="icon-button" aria-label="Bulan berikutnya" href={publicReportPath(data.nextMonth,tab,monthParams)}><ChevronRight className="size-5" aria-hidden="true" /></a>}
         </div>
-        <form action="/transparency" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-sm:w-full">
+        <form action="/transparency" className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-sm:w-full max-[374px]:grid-cols-1">
           <input type="hidden" name="tab" value={tab} />
           {Object.entries(monthParams).filter(([,value])=>value).map(([name,value])=><input key={name} type="hidden" name={name} value={value} />)}
           <label className="block min-w-0 text-xs font-semibold">Pilih bulan
             <input aria-label="Pilih bulan" type="month" name="period" min="1900-01" max={data.currentMonth} defaultValue={key} required className={field+' mt-1'} />
           </label>
-          <button type="submit" className={button}>Tampilkan</button>
+          <button type="submit" className={button+' max-[374px]:justify-self-end'}>Tampilkan</button>
         </form>
       </div>
     </header>
@@ -107,7 +153,7 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
       </a>)}
     </nav>
 
-    {tab==='cashflow_summary' && <section className="grid min-w-0 gap-4" aria-label="Ringkasan arus kas">
+    {tab==='cashflow_summary' && data.cash && dues && arrears && <section className="grid min-w-0 gap-4" aria-label="Ringkasan arus kas">
       <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <article className="grid min-w-0 content-start gap-3 rounded-2xl bg-primary-900 px-5 py-5 text-white sm:p-6" aria-label="Target dan penerimaan iuran">
           <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight"><Receipt className="size-5 shrink-0 text-primary-100" aria-hidden="true" />Iuran {data.periodLabel}</h2>
@@ -119,7 +165,7 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
             </p>
             <p className="text-sm text-primary-100">Sisa tagihan <strong className={'text-white '+number}>{cashRupiah(dues.remaining)}</strong>.</p>
             {dues.billedAmount>0 && <progress className="public-report-progress h-2 w-full" value={dues.received} max={dues.billedAmount} aria-label="Penerimaan iuran dari total tagihan" />}
-            <p className="text-sm text-primary-100">{dues.paid} dari {dues.billed} rumah yang ditagih sudah lunas.</p>
+            <p className="text-sm text-primary-100">{dues.paid} rumah lunas · {dues.partial} dibayar sebagian · {dues.unpaid} belum bayar</p>
           </> : <p className="text-sm text-primary-100">Belum ada tagihan iuran yang terbit pada periode ini.</p>}
           <div className="flex flex-wrap gap-x-4">
             <a href={path('dues_breakdown')} className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm font-semibold hover:underline">Rekap iuran <ArrowRight className="size-4" aria-hidden="true" /></a>
@@ -128,12 +174,14 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
         </article>
         <ExpenseCard report={data.expenses} month={key} periodLabel={data.periodLabel} />
       </div>
+      <DuesArrears arrears={arrears} periodLabel={data.periodLabel} heading="h2" />
+      {data.expenses && <ExpenseBreakdown report={data.expenses} />}
       <article className={panel+' grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]'} aria-label="Saldo dan arus kas menurut buku">
         <div className="grid min-w-0 content-start gap-2">
           <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight"><Wallet className="size-5 shrink-0 text-primary-800" aria-hidden="true" />Saldo menurut Buku Kas</h2>
           <p className={'text-2xl font-bold '+number} data-cash-value={data.cashReconciled?'closing':undefined}>{cashRupiah(data.cash.closing)}</p>
           <span className={'w-fit rounded-lg px-2.5 py-1 text-xs font-semibold '+(data.cashReconciled?'bg-primary-50 text-primary-900':'bg-amber-50 text-amber-900')}>
-            {data.cashReconciled?'Sudah dicocokkan':'Belum terverifikasi'}
+            {data.cashReconciled?'Rekening operasional sudah dicocokkan':'Belum terverifikasi'}
           </span>
           {!data.cashReconciled && <p className="text-sm text-ink-muted">Saldo ini belum dicocokkan dengan rekening atau kas fisik.</p>}
           <a href={path('public_ledger')} className={link+' w-fit'}>Buka jurnal <ArrowRight className="size-4" aria-hidden="true" /></a>
@@ -194,7 +242,9 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
               {row.direction==='IN'?<ArrowDownLeft className="size-4" aria-hidden="true" />:<ArrowUpRight className="size-4" aria-hidden="true" />}
             </span>
             <div className="min-w-0"><p className="text-sm font-semibold [overflow-wrap:anywhere]">{row.label}</p>
-              <p className="text-xs text-ink-muted [overflow-wrap:anywhere]">{financeDate(row.date)} · {publicCashCategories[row.category]} · {row.reference}</p></div>
+              <p className="text-xs text-ink-muted [overflow-wrap:anywhere]">{financeDate(row.date)} · {publicCashCategories[row.category]} · {row.reference}</p>
+              {row.expense && <p className="text-xs font-medium text-ink-muted [overflow-wrap:anywhere]">{publicExpenseNatureLabels[row.expense.expenseNature]} · {expensePurposes[row.expense.expensePurpose]}</p>}
+            </div>
             <div className="col-start-2 min-w-0 sm:col-start-3 sm:text-right"><p className={'text-sm font-bold '+number}>{row.direction==='IN'?'+':'−'}{cashRupiah(row.amount)}</p>
               <p className={'text-xs text-ink-muted '+number}>Saldo buku {cashRupiah(row.balance)}</p></div>
           </li>)}
@@ -208,26 +258,29 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
       </nav>}
     </section>}
 
-    {tab==='dues_breakdown' && <section className="grid min-w-0 gap-4" aria-label="Rekap iuran">
+    {tab==='dues_breakdown' && dues && arrears && <section className="grid min-w-0 gap-4" aria-label="Rekap iuran">
       <div className={panel+' grid gap-3'}>
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <div><h2 className="text-xl font-bold tracking-tight">Rekap iuran</h2><p className="text-sm text-ink-muted">Status tagihan {data.periodLabel} saat laporan dibuka.</p></div>
+          <div><h2 className="text-xl font-bold tracking-tight">Rekap iuran</h2>
+            <p className="text-sm text-ink-muted">Status {dues.billed} rumah yang ditagih untuk {data.periodLabel} hingga {financeDate(arrears.asOf)}.</p>
+          </div>
           <a href={path('citizen_confirm')} className={primary}>Cek iuran saya <ArrowRight className="size-4" aria-hidden="true" /></a>
         </div>
         <DuesAmounts dues={dues} />
         <dl className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
           {[
-            ['Ditagih',dues.billed,'bg-sky-50 text-sky-900'],['Lunas',dues.paid,'bg-primary-50 text-primary-900'],
-            ['Belum lunas',notPaid,'bg-amber-50 text-amber-900'],['Belum terbit',unbilled,'bg-slate-100 text-slate-800'],
+            ['Lunas',dues.paid,'bg-primary-50 text-primary-900'],['Dibayar sebagian',dues.partial,'bg-sky-50 text-sky-900'],
+            ['Belum bayar',dues.unpaid,'bg-amber-50 text-amber-900'],['Belum terbit',unbilled,'bg-slate-100 text-slate-800'],
           ].map(([label,value,tone])=><div key={label} className={'rounded-xl p-3 '+tone}><dt className="text-xs font-semibold">{label}</dt><dd className="text-xl font-bold tabular-nums">{value}</dd></div>)}
         </dl>
       </div>
+      <DuesArrears arrears={arrears} periodLabel={data.periodLabel} heading="h3" />
       <div className={panel}>
         <h3 className="text-lg font-bold">Tagihan per bulan</h3>
         <ul className="mt-2 divide-y divide-border">
           {[...data.dues].reverse().map(item=><li key={item.month} className="grid min-w-0 gap-1.5 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center">
             <a className={link} href={publicReportPath({year:data.period.year,month:item.month},'dues_breakdown')}>{billingMonthLabel(data.period.year,item.month)}</a>
-            <p className="text-ink-muted">{item.billed?item.paid+' dari '+item.billed+' rumah lunas':'Belum terbit'}</p>
+            <p className="text-ink-muted">{item.billed?`${item.paid} lunas · ${item.partial} sebagian · ${item.unpaid} belum bayar`:'Belum terbit'}</p>
             <p className={'font-semibold '+number}>{item.billed?'Sisa '+cashRupiah(item.remaining):'—'}</p>
           </li>)}
         </ul>
@@ -256,7 +309,7 @@ export function TransparencyView({data,filters}:{data:PublicTransparencyData;fil
           <p className="pb-2 text-sm text-ink-muted">Saldo menurut buku kas berasal dari saldo rekening yang tersimpan, disesuaikan dengan jurnal hingga akhir bulan laporan. Kas masuk dan keluar memperhitungkan pembalikan; mutasi antar rekening tidak menambah kas lingkungan. Pengeluaran yang belum dicatat tidak mengurangi saldo buku. Untuk memastikan saldo riil, pengurus perlu mencatat semua pengeluaran dan mencocokkan saldo buku dengan rekening koran serta kas fisik.</p>
           <a href={path('public_ledger')} className={link}>Buka jurnal publik <ArrowRight className="size-4" aria-hidden="true" /></a></details>
         <details className="py-2"><summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Mengapa iuran berbeda dari kas masuk?</summary>
-          <p className="pb-2 text-sm text-ink-muted">Kas masuk mencakup iuran dan penerimaan lain. Rekap iuran mengikuti bulan tagihan, sedangkan arus kas mengikuti tanggal transaksi.</p></details>
+          <p className="pb-2 text-sm text-ink-muted">Kas masuk mengikuti tanggal transaksi dan mencakup iuran serta penerimaan lain. Rekap iuran mengikuti bulan tagihan dan memperhitungkan pembayaran terverifikasi serta pembalikannya hingga tanggal laporan.</p></details>
         <details className="py-2"><summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Bagaimana bila pembayaran belum tercatat?</summary>
           <p className="text-sm text-ink-muted">Lihat status verifikasi di akun rumah Anda. Jika sudah diverifikasi dan masih ada selisih, hubungi pengurus lewat aduan warga.</p>
           <div className="flex flex-wrap gap-x-4"><a href={wargaDues} className={link}>Cek iuran saya <ArrowRight className="size-4" aria-hidden="true" /></a><a href={help} className={link}>Buka aduan <ArrowRight className="size-4" aria-hidden="true" /></a></div></details>

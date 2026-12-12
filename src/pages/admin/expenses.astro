@@ -17,17 +17,26 @@ if (!actor) return Astro.redirect('/login?portal=admin');
 const readFacility = canAccessAdminPage(actor.role,'/admin/facilities');
 const canWrite = canManageFinance(actor.role);
 const expense = params.get('expense')?.slice(0,64) || '';
-const data = await Promise.all([getExpenses(expense || undefined),getAccounts(),getExpenseCategories(),
+const project = params.get('project')?.slice(0,64) || '';
+const listsExpenses = tab==='expenses_list' || tab==='social_aid';
+const showsProjects = tab==='fasum_projects';
+const needsProjects = showsProjects || tab==='expenses_list';
+const data = await Promise.all([listsExpenses || showsProjects ? getExpenses(listsExpenses ? expense || undefined : undefined) : [],
+  getAccounts(),getExpenseCategories(),
   tab==='recurring_expenses' ? getRecurringExpensesConfig() : null,
-  tab==='fasum_projects' || (tab==='expenses_list' && params.get('project')) ? getFacilities() : []])
-  .then(async ([expenses,accounts,categories,recurring,facilities])=>({expenses,accounts,categories,recurring,facilities,
-    projects:tab==='fasum_projects' || tab==='expenses_list' ? await getFacilityProjects(expenses) : []})).catch(()=>null);
+  showsProjects ? getFacilities() : []])
+  .then(async ([expenses,accounts,categories,recurring,facilities])=>({
+    expenses:tab==='social_aid' ? expenses.filter(item=>item.details.aidType) : listsExpenses ? expenses : [],
+    accounts,categories,recurring,
+    facilities:facilities.map(({id,name})=>({id,name})),
+    projects: needsProjects ? await getFacilityProjects(expenses) : [],
+  })).catch(()=>null);
 if (!data) Astro.response.status=503;
 ---
 
 <AdminLayout title="Pengeluaran - WargaHub" currentPath="/admin/expenses">
   {data ? <ExpensesManager {...data} initialTab={tab} initialExpense={expense}
-    initialMonth={params.get('month') || ''} initialCategory={params.get('category') || ''} initialProject={params.get('project')?.slice(0,64) || ''}
+    initialMonth={params.get('month') || ''} initialCategory={params.get('category') || ''} initialProject={project}
     canWrite={canWrite} canViewFacilities={readFacility} initialNotice={params.get('saved') || ''} client:load />
   : <section class="workspace-panel" role="alert">
     <h1 class="text-xl font-bold">Pengeluaran</h1><p class="mt-2 text-sm text-ink-muted">Data pengeluaran belum dapat dimuat.</p>
